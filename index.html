@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050505">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="HAAVK AI 终端系统 —— 基于《三角洲行动》世界观的非官方黑白赛博朋克互动终端。开发者 WangGuangHua。">
+  <title>HAAVK AI 终端系统 · 天网工程</title>
+  <link rel="icon" href="assets/haavk-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="config.js"></script>
+  <script defer src="assets/land.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <!-- HAAVK 标志：若同目录存在 HAAVK.jpg 会自动替换内置占位徽记。Crafted by WangGuangHua. -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <defs>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+      <symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 2.8l1.9 5.2 5.3 2-5.3 1.9-1.9 5.3-1.9-5.3-5.3-1.9 5.3-2L12 2.8z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/><circle cx="5.3" cy="18.6" r="1.2"/></symbol>
+      <symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3.5"/><circle cx="8.5" cy="10.5" r="2"/><path d="M5.7 16c.6-1.6 1.7-2.4 2.8-2.4s2.2.8 2.8 2.4M14 9.5h4M14 13h4"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.4" cy="6" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.4" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.4" cy="18" r="1.1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-full" viewBox="0 0 24 24"><path d="M8.5 4H4v4.5M15.5 4H20v4.5M20 15.5V20h-4.5M4 15.5V20h4.5"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.6 2.6 0 1 1 4.1 2.1c-1 .7-1.7 1.2-1.7 2.5"/><circle cx="12" cy="17.3" r=".9" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.7 12s3.3-6.3 9.3-6.3 9.3 6.3 9.3 6.3-3.3 6.3-9.3 6.3S2.7 12 2.7 12z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+      <symbol id="i-sat" viewBox="0 0 24 24"><path d="M8 8l8 8M5 10l5-5M14 19l5-5"/><rect x="8.6" y="8.6" width="6.8" height="6.8" rx="1.2" transform="rotate(-45 12 12)"/><path d="M4.2 6.3L2.5 4.6M19.4 19.5l1.7 1.7M4 17.5H2.2M20 5.5h1.8"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L5.2 13H11l-1 8.5 8-11.2h-5.8l.8-7.8z"/></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4.2 18.5v-4M9.4 18.5v-8M14.6 18.5V7M19.8 18.5V3.8"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2L21 21"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9 7V4.5h6V7M7 7l.8 12.2h8.4L17 7M10 10.5v5.3M14 10.5v5.3"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></symbol>
+      <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2.8v8.5M6.2 6.4a8.2 8.2 0 1 0 11.6 0"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="M8 4l8 8-8 8"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4.5 20h15"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- 背景：HAAVK 图标铺满整个终端 -->
+  <div class="bg-field" aria-hidden="true"></div>
+  <div class="bg-shade" aria-hidden="true"></div>
+  <div class="sweep-layer" aria-hidden="true"></div>
+  <div class="scanline-layer" aria-hidden="true"></div>
+  <div class="grain-layer" aria-hidden="true"></div>
+
+  <!-- 启动序列 -->
+  <div class="boot" id="boot" role="dialog" aria-modal="true" aria-label="HAAVK 系统启动序列">
+    <div class="boot-grid" aria-hidden="true"></div>
+    <div class="boot-frame">
+      <div class="boot-top">
+        <div class="boot-id"><span class="boot-id-mark"><img data-mark src="assets/haavk-mark.svg" alt="HAAVK 标志"></span><span>HAAVK CORPORATION<br><small>SKYNET ENGINEERING DIVISION</small></span></div>
+        <span class="mono-tag">BOOT SEQUENCE // 32-Ω</span>
+      </div>
+      <div class="boot-hero">
+        <div>
+          <div class="eyebrow"><span class="dot dot-inverse"></span> INTERNAL FABRIC · AUTHORIZED EYES ONLY</div>
+          <div class="boot-word glitch" data-text="HAAVK">HAAVK</div>
+          <div class="boot-cn">AI 终端系统</div>
+          <p class="boot-lede">算法整理世界。你负责发号施令。</p>
+        </div>
+        <div class="boot-orbit" aria-hidden="true"><i></i><i></i><i></i><b>H</b></div>
+      </div>
+      <div class="boot-terminal">
+        <div class="boot-terminal-bar"><span>TTY://SKYNET/BOOT</span><span>115200 8N1 · SECURE</span></div>
+        <div class="boot-log" id="bootLog" aria-live="polite"></div>
+      </div>
+      <div class="boot-progress-row"><span id="bootStage">INIT SECURE CHANNEL</span><span id="bootPct">00%</span></div>
+      <div class="boot-progress"><i id="bootBar"></i></div>
+      <div class="boot-footer"><span>DEVELOPER / <b>WangGuangHua</b></span><button class="boot-skip" id="bootSkip" type="button">跳过启动 <span>ESC</span></button></div>
+    </div>
+  </div>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="top-brand">
+        <span class="top-mark"><img data-mark src="assets/haavk-mark.svg" alt="HAAVK 标志"></span>
+        <div class="top-name"><b>HAAVK</b><span>AI 终端系统<small>ORBITAL COMMAND / 2035</small></span></div>
+      </div>
+      <div class="top-center" aria-label="天网链路状态">
+        <span class="dot"></span><span>PRIVATE ORBITAL FABRIC</span><span class="top-slash">/</span><span class="dim-text">NODE 03 · LINKED</span>
+      </div>
+      <div class="top-tools">
+        <div class="clock" aria-label="系统时间">
+          <span class="clock-date" id="clockDate">2035.12.25</span>
+          <b id="clockTime">00:00:00</b>
+          <span class="clock-week" id="clockWeek">周四</span>
+        </div>
+        <button class="top-ai" id="topAI" type="button" aria-label="打开 HAAVK 天网AI"><svg class="ico"><use href="#i-ai"/></svg><span>天网AI</span><i></i></button>
+        <button class="icon-btn top-index" id="btnPalette" type="button" aria-label="打开 32 条指令索引" title="指令索引 · Ctrl K"><svg class="ico"><use href="#i-list"/></svg><span>32</span></button>
+        <button class="icon-btn" id="btnFullscreen" type="button" aria-label="切换全屏" title="切换全屏"><svg class="ico"><use href="#i-full"/></svg></button>
+        <button class="operator-chip" id="btnAbout" type="button" title="关于此终端" aria-label="关于此终端与开发者">
+          <span class="operator-led"></span>
+          <span><small>OPERATOR</small><b>Ω-07</b></span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 左侧栏 -->
+      <aside class="side card" aria-label="HAAVK 导航">
+        <div class="side-brand">
+          <div class="side-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="side-brand-top"><span>EST. 2007</span><span>NODE / 01</span></div>
+          <div class="side-mark-wrap">
+            <span class="side-mark-halo" aria-hidden="true"></span>
+            <img class="side-mark" data-mark src="assets/haavk-mark.svg" alt="HAAVK 公司标志">
+          </div>
+          <div class="side-brand-copy">
+            <span class="eyebrow">HAAVK CORPORATION</span>
+            <h1>天网工程</h1>
+            <p>SKYNET ORBITAL INFRASTRUCTURE</p>
+          </div>
+          <div class="side-stamp">Ω-LEVEL / INTERNAL</div>
+        </div>
+
+        <nav class="side-nav" aria-label="主导航">
+          <button class="nav-btn is-active" type="button" data-nav="deck"><span class="nav-icon"><svg class="ico"><use href="#i-grid"/></svg></span><span class="nav-label">控制台</span><small>01</small></button>
+          <button class="nav-btn" type="button" data-nav="ai"><span class="nav-icon"><svg class="ico"><use href="#i-ai"/></svg></span><span class="nav-label">天网AI</span><small>02</small></button>
+          <button class="nav-btn" type="button" data-nav="dossier"><span class="nav-icon"><svg class="ico"><use href="#i-id"/></svg></span><span class="nav-label">人物调查</span><small>03</small></button>
+          <button class="nav-btn" type="button" data-nav="palette"><span class="nav-icon"><svg class="ico"><use href="#i-list"/></svg></span><span class="nav-label">指令索引</span><small>32</small></button>
+        </nav>
+
+        <div class="side-rule" aria-hidden="true"><span>LIVE TELEMETRY</span></div>
+        <div class="side-mini-grid">
+          <div><small>星座在线</small><b data-bind="orbitOnline">24/24</b></div>
+          <div><small>全球覆盖</small><b>91.8%</b></div>
+          <div><small>G.T.I. 通讯</small><b data-bind="sideComms">74%</b></div>
+          <div><small>协议等级</small><b data-bind="sideProtocol">白昼</b></div>
+        </div>
+
+        <button class="side-credit" id="sideCredit" type="button" aria-label="关于系统开发者 WangGuangHua">
+          <span class="credit-mini">DEVELOPED BY / 系统开发者</span>
+          <b>WangGuangHua</b>
+          <span class="credit-sub"><span>PRINCIPAL ENGINEER</span><span>BUILD 32.2035</span></span>
+        </button>
+        <p class="side-disclaimer"><span class="dot dot-small"></span> 非官方同人互动体验。<br>所有监控与档案均为虚构演绎。</p>
+      </aside>
+
+      <!-- 主控制区 -->
+      <main class="main">
+        <section class="hero card" aria-labelledby="heroTitle">
+          <div class="hero-copy">
+            <div class="eyebrow hero-eyebrow"><span class="dot dot-small"></span> HAAVK SKYNET COMMAND <span class="dim-text">/ SECTOR 03</span></div>
+            <h2 class="hero-title" id="heroTitle"><span class="glitch-line" data-text="全球秩序，">全球秩序，</span><br><span class="glitch-line" data-text="由你编排。">由你编排。</span></h2>
+            <p class="hero-desc">天网已接入。<span data-bind="heroTarget">零号大坝</span>正处于锁定视野内。<br>不必等待许可——这里由你发号施令。</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" id="heroAI" type="button"><svg class="ico"><use href="#i-ai"/></svg><span>启动天网AI</span><span class="btn-arrow">↗</span></button>
+              <button class="btn btn-ghost" id="heroPalette" type="button"><span>32 条指令</span><svg class="ico"><use href="#i-list"/></svg></button>
+            </div>
+          </div>
+          <div class="hero-visual" aria-hidden="true">
+            <span class="hero-ghost-word">SKYNET</span>
+            <div class="orbit orbit-one"><i></i></div>
+            <div class="orbit orbit-two"><i></i></div>
+            <div class="orbit orbit-three"></div>
+            <div class="hero-core"><span></span><img data-mark src="assets/haavk-mark.svg" alt=""></div>
+            <div class="hero-visual-tag tag-a"><span>24</span><small>ORBITAL NODES</small></div>
+            <div class="hero-visual-tag tag-b"><span>548<small>KM</small></span><small>LOW EARTH ORBIT</small></div>
+            <div class="hero-dev">A <b>WangGuangHua</b> SYSTEM</div>
+          </div>
+        </section>
+
+        <section class="console card" aria-labelledby="consoleTitle">
+          <header class="console-head">
+            <div class="console-title"><span class="section-no">01</span><h3 id="consoleTitle">实时终端</h3><span class="badge badge-solid">LIVE SHELL</span><span class="console-meta" id="consoleState">READY // <b id="cmdCount">000</b> CMDS</span></div>
+            <div class="console-tools">
+              <button class="text-btn" id="btnClear" type="button" title="清空终端显示"><svg class="ico"><use href="#i-trash"/></svg><span>清屏</span></button>
+              <button class="text-btn" id="btnHelp" type="button" title="打开指令索引"><span>?</span><span>帮助</span></button>
+            </div>
+          </header>
+          <div class="console-body" id="consoleBody" role="log" aria-live="polite" aria-label="终端输出"></div>
+          <form class="prompt" id="promptForm" autocomplete="off">
+            <span class="prompt-mark">›</span>
+            <label class="sr-only" for="promptInput">输入 HAAVK 系统命令</label>
+            <input id="promptInput" name="command" type="text" maxlength="140" spellcheck="false" placeholder="键入指令…… 例如：星图 · 锁定 阿萨拉 · 天网AI" aria-describedby="promptTip">
+            <span class="prompt-tip" id="promptTip"><kbd>/</kbd> 聚焦</span>
+            <button class="send-btn" id="promptSend" type="submit"><span>执行</span><span>↵</span></button>
+          </form>
+        </section>
+      </main>
+
+      <!-- 右侧态势 -->
+      <aside class="inspector" aria-label="实时态势">
+        <section class="orbit-card card" aria-labelledby="orbitTitle">
+          <header class="card-head"><div><span class="eyebrow">ORBITAL OVERVIEW</span><h3 id="orbitTitle">轨道态势</h3></div><span class="status-pill"><span class="dot dot-small"></span> LIVE</span></header>
+          <div class="orbit-stage" id="orbitStage" title="点击切换一颗在轨卫星">
+            <canvas id="orbitCanvas" aria-label="天网轨道球体动画"></canvas>
+            <div class="orbit-overlay top"><span>SKYNET MESH</span><span>24 / 24</span></div>
+            <div class="orbit-overlay bottom"><span class="orbit-pulse"></span><span id="orbitStatus">NOMINAL</span></div>
+          </div>
+          <div class="orbit-footer"><span class="selected-sat"><i></i><b id="orbitSelected">HK-07 · 摇光</b></span><span class="orbit-alt" id="orbitAlt">ALT 548 KM</span></div>
+        </section>
+
+        <section class="telemetry card" aria-labelledby="teleTitle">
+          <header class="card-head compact"><div><span class="eyebrow">GLOBAL LOOP</span><h3 id="teleTitle">全球回路</h3></div><span class="mono-tag">REALTIME</span></header>
+          <div class="meter-list">
+            <div class="meter" data-meter="gti"><div class="meter-label"><span>G.T.I. 通信</span><b>74%</b></div><div class="meter-track"><i></i></div></div>
+            <div class="meter" data-meter="spectrum"><div class="meter-label"><span>频谱压制</span><b>待命</b></div><div class="meter-track"><i></i></div></div>
+            <div class="meter" data-meter="relink"><div class="meter-label"><span>Relink 耦合</span><b>61.8%</b></div><div class="meter-track"><i></i></div></div>
+          </div>
+        </section>
+
+        <section class="feed card" aria-labelledby="feedTitle">
+          <header class="card-head compact"><div><span class="eyebrow">EVENT STREAM</span><h3 id="feedTitle">脉冲记录</h3></div><span class="mono-tag" id="feedCount">00 EVENTS</span></header>
+          <div class="feed-list" id="feedList" aria-live="polite"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 天网AI 指挥舱 -->
+  <div class="overlay ai-overlay" id="aiOverlay" hidden>
+    <section class="ai-window" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
+      <header class="ai-head">
+        <div class="ai-brand">
+          <span class="ai-mark"><img data-mark src="assets/haavk-mark.svg" alt="HAAVK 标志"></span>
+          <div><h2 id="aiTitle">HAAVK 天网AI</h2><span>SKYNET COMMAND INTELLIGENCE <small>// CLASSIFIED CHANNEL</small></span></div>
+        </div>
+        <div class="ai-status" id="aiStatus" data-state="checking"><span class="dot dot-small"></span><span id="aiStatusText">检测 AI 链路…</span></div>
+        <div class="ai-head-right"><span class="ai-dev">SYSTEM BY <b>WangGuangHua</b></span><button class="icon-btn" id="aiClose" type="button" aria-label="关闭天网AI"><svg class="ico"><use href="#i-close"/></svg></button></div>
+      </header>
+
+      <div class="ai-body">
+        <aside class="ai-rail" aria-label="轨道资产列表">
+          <div class="ai-rail-head"><span>轨道资产</span><span><i class="dot dot-small"></i> 24 ONLINE</span></div>
+          <div class="sat-list" id="aiSatList"></div>
+          <div class="ai-rail-quote"><img data-mark src="assets/haavk-mark.svg" alt=""><div><b>“连接，即是秩序。”</b><span>HAAVK / SKYNET DOCTRINE</span></div></div>
+        </aside>
+
+        <main class="ai-center">
+          <section class="map-card" aria-labelledby="mapTitle">
+            <header class="pane-head"><div><span class="eyebrow">PLANETARY VISIBILITY</span><h3 id="mapTitle">全球态势</h3></div><div class="map-readout"><span id="mapTargetCoords">35.60°N / 46.20°E</span><button class="mini-btn" id="focusTraceBtn" type="button" title="打开人物调查">调查</button><button class="mini-btn" id="mapSat" type="button" title="切换当前卫星">换星</button><button class="mini-btn" id="mapReset" type="button">归零目标</button></div></header>
+            <div class="map-wrap" id="mapWrap">
+              <canvas id="worldMap" aria-label="可点击目标的天网全球态势地图"></canvas>
+              <div class="map-scan-label" aria-hidden="true">LIVE FEED // EQUIRECTANGULAR GRID</div>
+              <div class="map-caption"><span class="dot dot-small"></span> <span id="mapLockState">TARGET LOCKED</span> <span class="sep">/</span> <b id="mapTargetName">零号大坝</b> <span class="map-sat-inline" data-bind="mapSat">HK-07 · 摇光</span> <span class="map-hint">点击地图可重设目标</span></div>
+            </div>
+          </section>
+
+          <section class="chat-card" aria-labelledby="chatTitle">
+            <header class="pane-head chat-head"><div><span class="eyebrow">NEURAL COMMAND CHANNEL</span><h3 id="chatTitle">与天网对话</h3></div><button class="text-btn" id="chatReset" type="button">新会话</button></header>
+            <div class="chat-log" id="chatLog" aria-live="polite" aria-label="天网AI对话记录"></div>
+            <form class="chat-form" id="chatForm">
+              <label class="sr-only" for="chatInput">向天网AI输入指令</label>
+              <textarea id="chatInput" rows="1" maxlength="2000" placeholder="向天网AI下达指令…"></textarea>
+              <button class="chat-send" id="chatSend" type="submit" aria-label="发送给天网AI"><svg class="ico"><use href="#i-arrow-up"/></svg><span>发送</span></button>
+            </form>
+          </section>
+        </main>
+
+        <aside class="ai-side" aria-label="快捷协议与人物调查">
+          <section class="subject-card">
+            <div class="trace-watermark" aria-hidden="true"></div>
+            <span class="eyebrow">SUBJECT TRACE / 人物调查</span>
+            <h3>把一个名字，<br>交给天网。</h3>
+            <p>AI 将即兴生成一份完全虚构的人物档案。不是查询，是推演。</p>
+            <form id="quickTraceForm">
+              <label class="sr-only" for="quickTraceInput">输入虚构角色名字</label>
+              <input id="quickTraceInput" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="输入一个名字…" aria-describedby="traceError">
+              <button type="submit" aria-label="生成虚构人物档案"><svg class="ico"><use href="#i-arrow-up"/></svg></button>
+            </form>
+            <small id="traceError" role="alert">仅虚构角色推演 · 不对应现实个人信息</small>
+          </section>
+
+          <section class="quick-card">
+            <header class="ai-side-head"><h4>快捷协议</h4><span>ONE TAP</span></header>
+            <div class="quick-grid">
+              <button type="button" data-cmdrun="凝视"><span class="q-ico"><svg class="ico"><use href="#i-eye"/></svg></span><span><b>光学凝视</b><small>GAZE</small></span></button>
+              <button type="button" data-cmdrun="压制"><span class="q-ico"><svg class="ico"><use href="#i-bolt"/></svg></span><span><b>电磁压制</b><small>JAM</small></span></button>
+              <button type="button" data-cmdrun="断链"><span class="q-ico"><svg class="ico"><use href="#i-power"/></svg></span><span><b>切断链路</b><small>BLACKOUT</small></span></button>
+              <button type="button" data-cmdrun="恢复"><span class="q-ico"><svg class="ico"><use href="#i-spark"/></svg></span><span><b>恢复常态</b><small>RESTORE</small></span></button>
+            </div>
+          </section>
+
+          <section class="ai-stat-card">
+            <div><small>在轨节点</small><b>24<em>/24</em></b></div>
+            <div><small>当前目标</small><b class="stat-text" data-bind="aiTarget">零号大坝</b></div>
+            <div><small>协议</small><b class="stat-text" data-bind="sideProtocol">白昼</b></div>
+          </section>
+        </aside>
+      </div>
+
+      <footer class="ai-foot"><span>FICTIONAL SIMULATION // NO REAL SURVEILLANCE CAPABILITY</span><span>OPERATOR Ω-07 · DEV <b>WangGuangHua</b></span><span class="ai-foot-model" id="aiModel">SKYNET-LM / LINK CHECK</span></footer>
+    </section>
+  </div>
+
+  <!-- 32 条指令索引 -->
+  <div class="overlay palette-overlay" id="paletteOverlay" hidden>
+    <section class="palette" role="dialog" aria-modal="true" aria-labelledby="paletteTitle">
+      <header class="palette-head">
+        <div class="palette-title"><span class="palette-no">32</span><div><span class="eyebrow">COMMAND INDEX / HAAVK SYS-32</span><h2 id="paletteTitle">指令索引</h2></div></div>
+        <button class="icon-btn" id="paletteClose" type="button" aria-label="关闭指令索引"><svg class="ico"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="palette-query">
+        <svg class="ico"><use href="#i-search"/></svg><input id="paletteSearch" type="search" maxlength="30" autocomplete="off" spellcheck="false" placeholder="搜索指令名称或说明…… 回车执行第一条" aria-label="搜索指令">
+        <span id="paletteCount">32 / 32</span>
+      </div>
+      <div class="palette-grid" id="paletteGrid"></div>
+      <footer class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 浏览</span><span><kbd>Enter</kbd> 执行</span><span><kbd>Esc</kbd> 关闭</span><span class="palette-dev">HAAVK SYSTEM BY <b>WangGuangHua</b></span></footer>
+    </section>
+  </div>
+
+  <!-- 虚构人物档案 -->
+  <div class="overlay dossier-overlay" id="dossierOverlay" hidden>
+    <section class="dossier-window" role="dialog" aria-modal="true" aria-labelledby="dossierTitle">
+      <header class="dossier-head">
+        <div class="dossier-brand"><span class="dossier-head-mark"><img data-mark src="assets/haavk-mark.svg" alt="HAAVK 标志"></span><div><span class="eyebrow">HAAVK SKYNET / SUBJECT SIMULATION</span><h2 id="dossierTitle">人物档案推演</h2></div></div>
+        <div class="dossier-head-meta"><span class="fictional-tag">FICTIONAL PROFILE</span><button class="icon-btn" id="dossierClose" type="button" aria-label="关闭人物档案"><svg class="ico"><use href="#i-close"/></svg></button></div>
+      </header>
+      <div class="dossier-stage" id="dossierStage">
+        <div class="dossier-scan" id="dossierScan">
+          <div class="scan-portrait">
+            <span class="scan-ring r1"></span><span class="scan-ring r2"></span><span class="scan-ring r3"></span>
+            <img data-mark src="assets/haavk-mark.svg" alt="">
+            <span class="scan-line"></span>
+            <span class="scan-corner c1"></span><span class="scan-corner c2"></span><span class="scan-corner c3"></span><span class="scan-corner c4"></span>
+            <span class="scan-id">SUBJECT // <b id="scanHash">0000</b></span>
+          </div>
+          <div class="scan-copy">
+            <span class="eyebrow">SIMULATED SUBJECT TRACE</span>
+            <h3>正在让天网<br>推演一个名字。</h3>
+            <div class="scan-name" id="scanName">—</div>
+            <div class="scan-log" id="dossierScanLog" aria-live="polite"></div>
+            <div class="scan-progress"><i id="dossierProgress"></i></div>
+            <p class="scan-note">这不是数据库检索。AI 只会生成一个虚构角色，所有字段均为剧情演绎。</p>
+          </div>
+        </div>
+        <div class="dossier-result" id="dossierResult" hidden></div>
+      </div>
+      <footer class="dossier-foot"><span>NO REAL PERSON DATA WERE QUERIED // SIMULATION ONLY</span><span>SKYNET AI × ARCHIVE ENGINE · BY <b>WangGuangHua</b></span></footer>
+    </section>
+  </div>
+
+  <!-- 关于 / 开发者 -->
+  <div class="overlay about-overlay" id="aboutOverlay" hidden>
+    <section class="about-card" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+      <button class="icon-btn about-close" id="aboutClose" type="button" aria-label="关闭关于面板"><svg class="ico"><use href="#i-close"/></svg></button>
+      <div class="about-top"><span class="about-mark"><img data-mark src="assets/haavk-mark.svg" alt="HAAVK 标志"></span><span class="mono-tag">ABOUT / BUILD 32-Ω</span></div>
+      <span class="eyebrow">HAAVK CORPORATION · INTERNAL TERMINAL</span>
+      <h2 id="aboutTitle">HAAVK AI<br>终端系统</h2>
+      <p>一个把《三角洲行动》中的哈夫科公司与「天网」卫星系统，重新演绎成可交互界面的非官方同人企划。黑白、圆角、噪点、故障——以及一点点权力幻觉。</p>
+      <div class="about-credit"><small>程序设计 / 开发</small><b>WangGuangHua</b><span>LEAD ENGINEER · INTERFACE &amp; AI SYSTEM</span></div>
+      <div class="about-facts"><div><small>系统命令</small><b>32</b></div><div><small>官方关联</small><b>无</b></div><div><small>版本</small><b>2035.12</b></div></div>
+      <p class="about-fine">非官方粉丝作品，与《三角洲行动》及其权利方无关联。终端中的卫星操控、全球监控、人物档案与公司数据全部为虚构演出，不对接任何现实监控能力。人物档案由 AI 即兴生成，不对应真实个人信息。</p>
+    </section>
+  </div>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+  <noscript><div class="noscript">本终端需要启用 JavaScript 才能运行。</div></noscript>
+</body>
+</html>
