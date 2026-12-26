@@ -12,6 +12,7 @@
   --soft: #c8c8c1;
   --muted: #a5a59f;
   --dim: #73736d;
+  --alert: #ff3b30;
   --line: rgba(255, 255, 255, .105);
   --line-strong: rgba(255, 255, 255, .24);
   --line-bright: rgba(255, 255, 255, .48);
@@ -572,6 +573,36 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line); border-bottom-color
 .typing-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); animation: pulse 1s ease-in-out infinite; }
 .typing-dot:nth-child(2) { animation-delay: .15s; }
 .typing-dot:nth-child(3) { animation-delay: .3s; }
+/* skynet task execution HUD in the AI chat */
+.chat-task { position: relative; flex: 0 0 auto; align-self: stretch; width: 100%; overflow: hidden; padding: 12px 15px 11px; border: 1px solid rgba(255, 255, 255, .15); border-left: 2px solid var(--alert); border-radius: 4px 18px 18px 18px; background: radial-gradient(ellipse at 0% 0%, rgba(255, 59, 48, .16), transparent 44%), linear-gradient(135deg, #131313, #080808); box-shadow: 0 14px 34px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06); animation: fadeUp .28s var(--ease) both; transition: opacity .3s ease, transform .3s ease; }
+.chat-task::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 59, 48, .85), transparent); animation: taskSweep 2.2s linear infinite; pointer-events: none; }
+.chat-task.is-done { border-left-color: rgba(255, 255, 255, .65); }
+.chat-task.is-leaving { opacity: 0; transform: translateY(-5px); }
+.chat-task-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 8px var(--mono); letter-spacing: .13em; color: var(--dim); white-space: nowrap; }
+.task-live { display: inline-flex; align-items: center; gap: 6px; color: var(--alert); }
+.task-live i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px var(--alert); animation: pulse .9s ease-in-out infinite; }
+.chat-task.is-done .task-live { color: var(--soft); }
+.chat-task.is-done .task-live i { background: var(--soft); box-shadow: 0 0 8px rgba(255, 255, 255, .5); animation: none; }
+.task-code { color: var(--dim); letter-spacing: .06em; }
+.chat-task-name { margin: 11px 0 16px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--alert); font: 800 clamp(25px, 3.6vw, 39px)/1.08 var(--display); letter-spacing: -.045em; overflow-wrap: anywhere; text-shadow: 0 0 28px rgba(255, 59, 48, .34), 2px 0 0 rgba(255, 130, 110, .18), -2px 0 0 rgba(255, 255, 255, .08); animation: taskNameJolt 5.4s steps(1) infinite; }
+.chat-task.is-done .chat-task-name { animation: none; opacity: .86; }
+.chat-task-bar { position: relative; height: 18px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .18); border-radius: 5px; background: #050505; box-shadow: inset 0 0 0 2px #0b0b0b; }
+.chat-task-bar::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 27px, #060606 27px 30px); opacity: .82; }
+.chat-task-bar::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .11), transparent 43%, rgba(0, 0, 0, .22)); }
+.chat-task-fill { position: relative; display: block; overflow: hidden; width: 2%; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #78100a 0%, #e52a1f 52%, #ff4d40 80%, #fff2ef 100%); box-shadow: 0 0 20px rgba(255, 59, 48, .42); transition: width .45s cubic-bezier(.2, .75, .25, 1); }
+.chat-task-fill::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .24) 0 10px, transparent 10px 22px); background-size: 36px 100%; animation: taskStripes .55s linear infinite; opacity: .5; mix-blend-mode: screen; }
+.chat-task.is-done .chat-task-fill { background: linear-gradient(90deg, #f4f4ef, #fff); box-shadow: 0 0 20px rgba(255, 255, 255, .36); }
+.chat-task.is-fallback .chat-task-fill { background: repeating-linear-gradient(115deg, #b4b4ad 0 12px, #5d5d57 12px 24px); }
+.chat-task.is-fallback .task-live { color: var(--muted); }
+.chat-task-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 8px; font: 8px var(--mono); letter-spacing: .075em; color: var(--dim); }
+.chat-task-phase { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-task-phase::before { content: "› "; color: var(--alert); }
+.chat-task-pct { flex: 0 0 auto; color: var(--alert); font: 500 13px var(--mono); letter-spacing: .02em; }
+.chat-task.is-done .chat-task-pct { color: var(--ink); }
+@keyframes taskSweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes taskStripes { from { background-position: 0 0; } to { background-position: 36px 0; } }
+@keyframes taskNameJolt { 0%, 91%, 100% { transform: translate(0, 0); } 92% { transform: translate(-1px, 0); } 93% { transform: translate(2px, 0); } 94% { transform: translate(0, 1px); } 95% { transform: translate(-1px, 0); } 96% { transform: translate(0, 0); } }
+
 .chat-form { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 7px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
 .chat-form textarea { flex: 1 1 auto; min-height: 38px; max-height: 88px; height: 38px; resize: none; padding: 10px 11px 8px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .045); font-size: 11.5px; line-height: 1.45; color: var(--ink); outline: 0; transition: border-color .2s, background .2s; }
 .chat-form textarea::placeholder { color: var(--dim); }
@@ -949,6 +980,9 @@ body.is-alert .scanline-layer { opacity: .65; }
   .chat-empty p { font-size: 11px; line-height: 1.55; max-width: 320px; }
   .chat-empty .suggest-row { gap: 5px; margin-top: 8px; }
   .chat-empty .suggest-btn { height: 28px; padding: 0 8px; font-size: 9.5px; }
+  .chat-task { padding: 11px 12px 10px; }
+  .chat-task-name { margin: 9px 0 12px; font-size: 29px; }
+  .chat-task-bar { height: 16px; }
   .ai-foot { display: none; }
   .map-readout #mapTargetCoords { display: none; }
   .map-hint { display: none; }
