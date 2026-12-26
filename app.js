@@ -1927,6 +1927,74 @@
     log.appendChild(w); scrollChat(); return w;
   }
 
+  const TASK_PHASES = [
+    [0, 'PARSE // 解析任务'],
+    [10, 'ROUTE // 分配轨道算力'],
+    [26, 'CONTEXT // 接入实时态势'],
+    [48, 'REASON // 天网推演中'],
+    [70, 'COMPILE // 整理情报'],
+    [88, 'TRANSMIT // 回传结果'],
+    [96, 'STANDBY // 等待指令完成']
+  ];
+  function taskPhaseFor(progress) {
+    let phase = TASK_PHASES[0][1];
+    for (const [threshold, label] of TASK_PHASES) { if (progress >= threshold) phase = label; }
+    return phase;
+  }
+
+  function showTaskProgress(taskName) {
+    const log = $('#chatLog');
+    if (!log) return { element: null, complete: async () => {}, cancel: () => {} };
+    removeChatWelcome();
+    const safeName = oneLine(taskName, 96) || '未命名任务';
+    const code = hashStr(safeName + Date.now()).toString(16).slice(-4).toUpperCase().padStart(4, '0');
+    const wrap = document.createElement('div');
+    wrap.className = 'chat-task';
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', '天网任务执行中：' + safeName);
+    wrap.title = oneLine(taskName, 300);
+    wrap.innerHTML = '<div class="chat-task-head"><span class="task-live"><i></i>SKYNET TASK / EXECUTING</span><span class="task-code">EXEC // ' + code + '</span></div>' +
+      '<div class="chat-task-name"></div>' +
+      '<div class="chat-task-bar" role="progressbar" aria-label="天网任务进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="chat-task-fill"></i></div>' +
+      '<div class="chat-task-meta"><span class="chat-task-phase">' + TASK_PHASES[0][1] + '</span><b class="chat-task-pct">02%</b></div>';
+    wrap.querySelector('.chat-task-name').textContent = safeName;
+    log.appendChild(wrap); scrollChat();
+    const bar = wrap.querySelector('.chat-task-bar'), fill = wrap.querySelector('.chat-task-fill');
+    const pctEl = wrap.querySelector('.chat-task-pct'), phaseEl = wrap.querySelector('.chat-task-phase');
+    let pct = 2, stopped = false, timer = 0, lastPhase = TASK_PHASES[0][1];
+    function setPct(value, phase) {
+      pct = value;
+      fill.style.width = value.toFixed(1) + '%';
+      bar.setAttribute('aria-valuenow', String(Math.round(value)));
+      pctEl.textContent = String(Math.round(value)).padStart(2, '0') + '%';
+      const nextPhase = phase || taskPhaseFor(value);
+      if (nextPhase !== lastPhase) { lastPhase = nextPhase; phaseEl.textContent = nextPhase; }
+    }
+    function tick() {
+      if (stopped) return;
+      const step = pct < 22 ? 2.1 + Math.random() * 1.2 : pct < 58 ? .8 + Math.random() * .9 : pct < 86 ? .28 + Math.random() * .46 : .045 + Math.random() * .09;
+      setPct(Math.min(96, pct + step));
+      timer = setTimeout(tick, 140);
+    }
+    timer = setTimeout(tick, 140);
+    return {
+      element: wrap,
+      complete: async (ok = true, label) => {
+        if (stopped) return;
+        stopped = true; clearTimeout(timer);
+        wrap.classList.add(ok ? 'is-done' : 'is-fallback');
+        const live = wrap.querySelector('.task-live');
+        if (live) live.innerHTML = '<i></i>' + (ok ? 'SKYNET TASK / COMPLETE' : 'LOCAL ENGINE / COMPLETE');
+        setPct(100, label || (ok ? 'COMPLETE // 天网推演完成' : 'FALLBACK // 本地引擎接管'));
+        await sleep(270);
+        if (wrap.isConnected) wrap.classList.add('is-leaving');
+        await sleep(300);
+        if (wrap.isConnected) wrap.remove();
+      },
+      cancel: () => { if (stopped) return; stopped = true; clearTimeout(timer); if (wrap.isConnected) wrap.remove(); }
+    };
+  }
+
   function setChatBusy(busy) {
     state.chatBusy = !!busy;
     const send = $('#chatSend'), reset = $('#chatReset'), log = $('#chatLog');
@@ -2039,14 +2107,14 @@
     state.chatHistory.push({ role: 'user', content: text.slice(0, 2000) });
     renderChatMessage('user', text.slice(0, 2000), { meta: 'OPERATOR Ω-07' });
     setChatBusy(true);
-    const typing = showChatTyping();
+    const task = showTaskProgress(text);
     let failed = null;
     try {
       const ready = await ensureAIReady();
       if (!ready) throw new AIError('NOT_READY', state.aiMode === 'blocked' ? (PROXY_MODE ? '天网AI 服务暂时不可达。' : '浏览器直连受限。') : 'AI 尚未就绪。');
       const messages = [{ role: 'system', content: buildChatSystemPrompt() }].concat(state.chatHistory.slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) })));
       const content = await callAI({ model: API_MODEL, messages, temperature: .78, max_tokens: 700 });
-      if (typing && typing.isConnected) typing.remove();
+      await task.complete(true);
       state.chatHistory.push({ role: 'assistant', content: content.slice(0, 4000) });
       if (state.chatHistory.length > 30) state.chatHistory = state.chatHistory.slice(-24);
       if (state.aiMode !== 'online') setAIMode('online', '天网AI 在线'); else renderAIStatus();
@@ -2054,7 +2122,7 @@
       addAudit('天网AI', '对话推演完成 · ' + oneLine(text, 28));
     } catch (err) {
       failed = err;
-      if (typing && typing.isConnected) typing.remove();
+      await task.complete(false);
       const fallback = localChatReply(text);
       state.chatHistory.push({ role: 'assistant', content: fallback });
       renderChatMessage('assistant', fallback, { meta: '本地叙事引擎', tag: 'LOCAL FALLBACK / 离线推演' });
@@ -2062,7 +2130,7 @@
       addAudit('离线推演', 'AI 不可达 · 已生成本地回复', { tone: 'warn' });
       showToast('AI 不可达：' + oneLine(friendlyAIError(err), 78) + ' 已使用离线推演。', 4800);
     } finally {
-      if (typing && typing.isConnected) typing.remove();
+      if (task.element && task.element.isConnected) task.cancel();
       setChatBusy(false); scrollChat();
       const inp = $('#chatInput'); if (inp && !IS_SMALL()) try { inp.focus({ preventScroll: true }); } catch (_) {}
     }
