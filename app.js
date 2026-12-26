@@ -273,7 +273,7 @@
     dossierBusy: false, dossier: null, dossierName: '',
     booted: false, bootFinished: false, bootTimer: null,
     mapPingAt: 0, markUrl: 'assets/haavk-mark.svg', paletteFilter: '', paletteActive: 0,
-    offlineReplies: 0
+    offlineReplies: 0, fleet: null
   };
 
   const COMMANDS = [
@@ -1006,6 +1006,11 @@
   }
   function getRelink() { return Number(clamp(61.8 + (state.active.relink ? 9.3 : 0) + (state.active.relay ? 6.2 : 0) + (state.active.jam ? 5.1 : 0) + (state.protocol === 2 ? 3.2 : 0), 0, 98.7).toFixed(1)); }
   function getSpectrum() { if (state.active.jam || state.protocol === 2) return 88; if (state.active.listen || state.protocol === 1) return 34; return 5; }
+  function getGtiFear() {
+    const ops = Object.keys(state.active).filter((k) => state.active[k]).length;
+    const raw = (100 - getGti()) * .72 + getSpectrum() * .22 + ops * 2.2 + (state.active.alert ? 8 : 0);
+    return Math.round(clamp(raw, 0, 100));
+  }
 
   function setMeter(name, value, display, low) {
     const meter = $('.meter[data-meter="' + name + '"]'); if (!meter) return;
@@ -1020,6 +1025,7 @@
     setMeter('gti', gti, gti + '%', gti < 40);
     setMeter('spectrum', spec, (state.active.jam || state.protocol === 2) ? '−31 dBm' : (state.active.listen || state.protocol === 1 ? '监听中' : '待命'), false);
     setMeter('relink', relink, relink.toFixed(1) + '%', false);
+    $$('[data-bind="gtiFear"]').forEach((el) => { el.textContent = String(getGtiFear()); });
   }
 
   function renderSatList() {
@@ -1049,8 +1055,18 @@
     const ost = $('#orbitStatus'); if (ost) ost.textContent = sat.status === 'BURN' ? 'MANEUVERING' : 'NOMINAL';
     const mtc = $('#mapTargetCoords'); if (mtc) mtc.textContent = fmtCoords(state.target.lat, state.target.lon);
     const mtn = $('#mapTargetName'); if (mtn) mtn.textContent = state.target.name;
-    const mls = $('#mapLockState'); if (mls) mls.textContent = state.target.locked ? 'TARGET LOCKED' : 'TARGET SET';
-    $$('[data-bind="mapSat"]').forEach((el) => { el.textContent = sat.id + ' · ' + sat.name; });
+    const fleetOn = !!(state.fleet && state.fleet.active);
+    const mls = $('#mapLockState'); if (mls) mls.textContent = fleetOn ? 'ALL-SAT EXEC' : (state.target.locked ? 'TARGET LOCKED' : 'TARGET SET');
+    const mapSatLabel = fleetOn ? (SATS[state.fleet.index] || sat) : sat;
+    $$('[data-bind="mapSat"]').forEach((el) => { el.textContent = mapSatLabel.id + ' · ' + mapSatLabel.name; });
+    const mfi = $('#mapFleetIndicator'), mw = $('#mapWrap');
+    if (mfi) mfi.hidden = !fleetOn;
+    if (mw) mw.classList.toggle('is-fleet', fleetOn);
+    if (fleetOn) {
+      const fsn = SATS[state.fleet.index] || sat;
+      const mfs = $('#mapFleetSat'); if (mfs) mfs.textContent = fsn.id + ' · ' + fsn.name;
+      const mfp = $('#mapFleetStep'); if (mfp) mfp.textContent = pad2(state.fleet.index + 1) + ' / ' + pad2(state.fleet.total);
+    }
     renderMeters();
     renderSatList();
     const alertOn = !!state.active.alert;
@@ -1970,6 +1986,7 @@
       target: { name: state.target.name, latitude: state.target.lat, longitude: state.target.lon },
       protocol: PROTOCOLS[state.protocol].label,
       gti_comms_percent: getGti(),
+      gti_fear_index: getGtiFear(),
       spectrum_suppression_index: getSpectrum(),
       relink_coupling_percent: getRelink(),
       selected_satellite: sat.id + ' / ' + sat.name + ' / ' + sat.role + ' / ' + Math.round(sat.alt) + ' km',
@@ -2018,11 +2035,11 @@
     log.appendChild(w); scrollChat(); return w;
   }
 
-  function showChatTyping() {
+  function showChatTyping(message) {
     const log = $('#chatLog'); if (!log) return null;
     removeChatWelcome();
     const w = document.createElement('div'); w.className = 'chat-msg is-assistant is-typing';
-    w.innerHTML = '<div class="chat-avatar"><img data-mark src="' + esc(state.markUrl) + '" alt=""></div><div class="chat-bubble"><div class="msg-meta"><span>天网AI</span><span>推演中</span></div><div class="msg-body"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span><span>正在接入神经网络…</span></div></div>';
+    w.innerHTML = '<div class="chat-avatar"><img data-mark src="' + esc(state.markUrl) + '" alt=""></div><div class="chat-bubble"><div class="msg-meta"><span>天网AI</span><span>推演中</span></div><div class="msg-body"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span><span>' + esc(message || '正在接入神经网络…') + '</span></div></div>';
     log.appendChild(w); scrollChat(); return w;
   }
 
@@ -2041,9 +2058,9 @@
     return phase;
   }
 
-  function showTaskProgress(taskName) {
+  function showTaskProgress(taskName, opts = {}) {
     const log = $('#chatLog');
-    if (!log) return { element: null, complete: async () => {}, cancel: () => {} };
+    if (!log) return { element: null, setProgress: () => {}, complete: async () => {}, cancel: () => {} };
     removeChatWelcome();
     const safeName = oneLine(taskName, 96) || '未命名任务';
     const code = hashStr(safeName + Date.now()).toString(16).slice(-4).toUpperCase().padStart(4, '0');
@@ -2052,7 +2069,7 @@
     wrap.setAttribute('role', 'group');
     wrap.setAttribute('aria-label', '天网任务执行中：' + safeName);
     wrap.title = oneLine(taskName, 300);
-    wrap.innerHTML = '<div class="chat-task-head"><span class="task-live"><i></i>SKYNET TASK / EXECUTING</span><span class="task-code">EXEC // ' + code + '</span></div>' +
+    wrap.innerHTML = '<div class="chat-task-head"><span class="task-live"><i></i>' + esc(opts.head || 'SKYNET TASK / EXECUTING') + '</span><span class="task-code">EXEC // ' + code + '</span></div>' +
       '<div class="chat-task-name"></div>' +
       '<div class="chat-task-bar" role="progressbar" aria-label="天网任务进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="chat-task-fill"></i></div>' +
       '<div class="chat-task-meta"><span class="chat-task-phase">' + TASK_PHASES[0][1] + '</span><b class="chat-task-pct">02%</b></div>';
@@ -2075,15 +2092,16 @@
       setPct(Math.min(96, pct + step));
       timer = setTimeout(tick, 140);
     }
-    timer = setTimeout(tick, 140);
+    timer = opts.manual ? 0 : setTimeout(tick, 140);
     return {
       element: wrap,
+      setProgress: (value, phase) => { if (stopped) return; setPct(clamp(value, 0, 100), phase); },
       complete: async (ok = true, label) => {
         if (stopped) return;
         stopped = true; clearTimeout(timer);
         wrap.classList.add(ok ? 'is-done' : 'is-fallback');
         const live = wrap.querySelector('.task-live');
-        if (live) live.innerHTML = '<i></i>' + (ok ? 'SKYNET TASK / COMPLETE' : 'LOCAL ENGINE / COMPLETE');
+        if (live) live.innerHTML = '<i></i>' + esc(ok ? (opts.doneHead || 'SKYNET TASK / COMPLETE') : 'LOCAL ENGINE / COMPLETE');
         setPct(100, label || (ok ? 'COMPLETE // 天网推演完成' : 'FALLBACK // 本地引擎接管'));
         await sleep(270);
         if (wrap.isConnected) wrap.classList.add('is-leaving');
@@ -2219,14 +2237,113 @@
     return TASK_INTENT_RE.test(t) || TASK_INTENT_EN_RE.test(t);
   }
 
+  function parseFleetOrder(text) {
+    const m = String(text || '').trim().match(/^(万箭齐发|全星出击)\s*[：:]\s*([\s\S]+)$/u);
+    if (!m) return null;
+    const command = m[2].replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!command) return null;
+    return { kind: m[1], command };
+  }
+
+  function fleetOutcomeBrief(order, ctx) {
+    const before = ctx.before, after = ctx.after;
+    return '【全星座任务执行结果】\n' +
+      '任务名称：' + order.kind + '\n' +
+      '下达指令：' + order.command + '\n' +
+      '目标：' + state.target.name + '（' + fmtCoords(state.target.lat, state.target.lon) + '）\n' +
+      '执行：' + ctx.completed + '/' + SATS.length + ' 颗卫星依次执行，每颗 1 秒。\n' +
+      '指令效果：' + (ctx.cmdRan ? ('已同步执行终端指令「' + ctx.cmdId + '」。') : '未匹配到内置终端指令，按全星座临时战术指令完成推演。') + '\n' +
+      '前后态势：G.T.I. 通信 ' + before.gti + '% → ' + after.gti + '%；频谱压制 ' + before.spectrum + ' → ' + after.spectrum + '；GTI 恐惧值 ' + before.fear + ' → ' + after.fear + '。';
+  }
+
+  function localFleetReport(order, ctx) {
+    return '**' + order.kind + ' · 全星座执行完毕**\n\n' +
+      '目标：**' + state.target.name + '**。' + ctx.completed + '/' + SATS.length + ' 颗卫星已依次执行「' + order.command + '」，每颗 1 秒。\n\n' +
+      'G.T.I. 通信 ' + ctx.before.gti + '% → ' + ctx.after.gti + '%；频谱压制 ' + ctx.before.spectrum + ' → ' + ctx.after.spectrum + '；GTI 恐惧值 ' + ctx.before.fear + ' → ' + ctx.after.fear + '。\n\n' +
+      (ctx.cmdRan ? '终端指令「' + ctx.cmdId + '」已同步生效。' : '该命令未匹配到内置终端指令，已作为全星座临时战术指令执行。') +
+      '\n\nAI 战报通道暂时不可用，此为本机执行回报。';
+  }
+
+  async function runFleetOrder(text, order) {
+    const hud = showTaskProgress(text, { manual: true, head: 'ALL-SAT / ' + order.kind, doneHead: 'ALL-SAT / COMPLETE' });
+    const before = { gti: getGti(), spectrum: getSpectrum(), fear: getGtiFear() };
+    const originalSat = state.selectedSat;
+    addAudit('全星', order.kind + ' · ' + oneLine(order.command, 44) + ' · 全星座开始执行');
+    state.fleet = { active: true, index: 0, total: SATS.length, kind: order.kind, command: order.command };
+    let completed = 0, cmdRan = false, cmdId = null;
+    try {
+      hud.setProgress(0, 'QUEUE // 全星座链路同步');
+      for (let i = 0; i < SATS.length; i++) {
+        const sat = SATS[i];
+        state.fleet.index = i; state.selectedSat = i; state.mapPingAt = performance.now();
+        updateUI();
+        hud.setProgress(Math.round(i / SATS.length * 100), 'SAT ' + pad2(i + 1) + '/' + SATS.length + ' // ' + sat.id + ' ' + sat.name + ' 执行中');
+        await sleep(1000);
+        completed++;
+      }
+      state.fleet = null; state.selectedSat = originalSat; state.mapPingAt = performance.now(); updateUI();
+      const firstToken = order.command.split(/\s+/)[0];
+      const cmd = commandMap.get(firstToken.toLowerCase());
+      if (cmd) { try { cmdRan = runCommand(order.command); if (cmdRan) cmdId = cmd.id; } catch (cmdErr) { console.error('HAAVK fleet command error:', cmdErr); cmdRan = false; } }
+      const after = { gti: getGti(), spectrum: getSpectrum(), fear: getGtiFear() };
+      addAudit('全星', order.kind + ' · ' + completed + '/' + SATS.length + ' 执行完成 · ' + oneLine(order.command, 36));
+      const ctx = { before, after, completed, cmdRan, cmdId };
+      await hud.complete(true, 'COMPLETE // 全星座执行完毕');
+      const reporting = showChatTyping('天网正在汇总全星座战报…');
+      let report = null, aiErr = null;
+      try {
+        const ready = await ensureAIReady();
+        if (!ready) throw new AIError('NOT_READY', state.aiMode === 'blocked' ? '天网AI 服务暂时不可达。' : 'AI 尚未就绪。');
+        const reportPrompt = '请根据以下全星座任务执行结果，以天网AI的口吻向操作员汇报。必须说明全星座已执行、目标、执行卫星数、指令效果与前后态势变化。用简体中文，2–4 句，不要复述系统提示。\n\n' + fleetOutcomeBrief(order, ctx) + '\n\n请立即汇报执行后结果。';
+        report = (await callAI({ model: API_MODEL, messages: [{ role: 'system', content: buildChatSystemPrompt() }, ...CHAT_LORE_MESSAGES, { role: 'user', content: reportPrompt }], temperature: .48, max_tokens: 900 })).trim();
+      } catch (err) { aiErr = err; }
+      if (reporting && reporting.isConnected) reporting.remove();
+      if (!report) {
+        const fallback = localFleetReport(order, ctx);
+        state.chatHistory.push({ role: 'assistant', content: fallback });
+        renderChatMessage('assistant', fallback, { meta: '本地叙事引擎', tag: 'LOCAL FALLBACK / 全星座回报' });
+        if (aiErr) markAIFailure(aiErr);
+        addAudit('离线推演', '全星座战报以本地回报生成', { tone: 'warn' });
+        if (aiErr) showToast('AI 战报汇总不可用：' + oneLine(friendlyAIError(aiErr), 72), 4800);
+      } else {
+        state.chatHistory.push({ role: 'assistant', content: report.slice(0, 4000) });
+        if (state.aiMode !== 'online') setAIMode('online', '天网AI 在线'); else renderAIStatus();
+        renderChatMessage('assistant', report, { meta: '天网AI / 全星座战报', tag: 'SKYNET AI · ' + nowTime(false) });
+        addAudit('天网AI', '全星座战报已回传 · ' + oneLine(order.command, 34));
+      }
+      if (state.chatHistory.length > 30) state.chatHistory = state.chatHistory.slice(-24);
+    } catch (err) {
+      console.error('HAAVK fleet order error:', err);
+      if (hud && hud.element && hud.element.isConnected) hud.cancel();
+      const fallback = '全星座执行中断：' + oneLine(friendlyAIError(err), 120);
+      state.chatHistory.push({ role: 'assistant', content: fallback });
+      renderChatMessage('assistant', fallback, { meta: '天网AI / 全星座战报', tag: 'FLEET ERROR' });
+      addAudit('全星', '全星座执行中断 · ' + oneLine(err && err.message ? err.message : String(err), 42), { tone: 'warn' });
+      showToast('全星座执行中断：' + oneLine(err && err.message ? err.message : String(err), 80), 4800);
+    } finally {
+      if (state.fleet) state.fleet = null;
+      if (state.selectedSat !== originalSat) { state.selectedSat = originalSat; state.mapPingAt = performance.now(); }
+      updateUI();
+    }
+  }
+
   async function sendChatMessage(rawText) {
     if (state.chatBusy) return;
     const text = String(rawText || '').trim();
     if (!text) { const inp = $('#chatInput'); if (inp) inp.focus(); return; }
     const input = $('#chatInput'); if (input) { input.value = ''; autoResizeChat(); }
+    const fleetOrder = parseFleetOrder(text);
     state.chatHistory.push({ role: 'user', content: text.slice(0, 2000) });
     renderChatMessage('user', text.slice(0, 2000), { meta: 'OPERATOR Ω-07' });
     setChatBusy(true);
+    if (fleetOrder) {
+      try { await runFleetOrder(text, fleetOrder); }
+      finally {
+        setChatBusy(false); scrollChat();
+        const nextInput = $('#chatInput'); if (nextInput && !IS_SMALL()) try { nextInput.focus({ preventScroll: true }); } catch (_) {}
+      }
+      return;
+    }
     addAudit('天网AI', (isTaskPrompt(text) ? '任务接令 · ' : '对话接入 · ') + oneLine(text, 50));
     const taskMode = isTaskPrompt(text);
     const task = taskMode ? showTaskProgress(text) : null;
