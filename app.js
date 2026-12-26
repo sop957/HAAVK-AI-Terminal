@@ -9,6 +9,9 @@
   const API_BASE = String(CFG.baseUrl || 'https://api.getapi.pro/v1').replace(/\/+$/, '');
   const API_KEY = String(CFG.apiKey || '').trim();
   const API_MODEL = String(CFG.model || 'deepseek/deepseek-v4.1-flash-1214');
+  const PROXY_BASE = String(CFG.proxyBase || '').replace(/\/+$/, '');
+  const PROXY_TOKEN = String(CFG.proxyToken || '').trim();
+  const PROXY_MODE = !!PROXY_BASE;
   const API_TIMEOUT = Number(CFG.timeoutMs) || 75000;
   const CHECK_TIMEOUT = 8000;
   const LAND = Array.isArray(window.LAND_POLYGONS) ? window.LAND_POLYGONS : [];
@@ -70,6 +73,11 @@
   function friendlyAIError(err) {
     if (!err) return 'AI 链路暂时不可用。';
     if (err instanceof AIError) {
+      if (PROXY_MODE) {
+        if (err.code === 'TIMEOUT') return '请求超时，请检查网络后再试。';
+        if (err.code === 'BAD_JSON') return 'AI 返回的格式无法解析。';
+        return err.message || '天网AI 服务暂时不可用。';
+      }
       if (err.code === 'TIMEOUT') return '请求超时，天网没有回应。';
       if (err.code === 'NO_KEY') return '缺少 GetAPI 密钥。';
       if (err.status === 401 || err.status === 403) return 'GetAPI 鉴权失败，请检查 config.js 中的密钥。';
@@ -79,7 +87,7 @@
       return err.message || 'AI 接口调用失败。';
     }
     if (err.name === 'AbortError') return '请求超时，天网没有回应。';
-    if (err instanceof TypeError) return '浏览器拦截了直连请求（CORS）。请用「启动 HAAVK.bat」打开，或使用离线推演。';
+    if (err instanceof TypeError) return PROXY_MODE ? '无法连接天网AI 服务，请检查网络后再试。' : '浏览器拦截了直连请求（CORS）。请用「启动 HAAVK.bat」打开，或使用离线推演。';
     return 'AI 链路异常：' + (err.message || String(err));
   }
 
@@ -106,19 +114,34 @@
     return '';
   }
 
+  function proxyHeaders(json = true) {
+    const headers = {};
+    if (json) headers['Content-Type'] = 'application/json';
+    if (PROXY_TOKEN) headers['X-HAAVK-Client'] = PROXY_TOKEN;
+    return headers;
+  }
+
+  function secureAIEndpoint(url) {
+    return /^https:\/\//i.test(url) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(?:\/|$)/i.test(url);
+  }
+
   async function callAI(payload, timeoutMs = API_TIMEOUT) {
-    if (!API_KEY) throw new AIError('NO_KEY', '缺少 GetAPI 密钥。');
-    if (!/^https:\/\//i.test(API_BASE)) throw new AIError('BAD_ENDPOINT', 'API 地址必须使用 HTTPS。');
     let out;
-    try {
+    if (PROXY_MODE) {
+      if (!secureAIEndpoint(PROXY_BASE)) throw new AIError('BAD_ENDPOINT', 'Vercel 代理地址无效。');
+      out = await fetchWithTimeout(PROXY_BASE + '/chat', {
+        method: 'POST',
+        headers: proxyHeaders(true),
+        body: JSON.stringify(payload)
+      }, timeoutMs);
+    } else {
+      if (!API_KEY) throw new AIError('NO_KEY', '缺少 GetAPI 密钥。');
+      if (!/^https:\/\//i.test(API_BASE)) throw new AIError('BAD_ENDPOINT', 'API 地址必须使用 HTTPS。');
       out = await fetchWithTimeout(API_BASE + '/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + API_KEY },
         body: JSON.stringify(payload)
       }, timeoutMs);
-    } catch (err) {
-      if (err instanceof AIError) throw err;
-      throw err;
     }
     if (!out.res.ok) {
       const detail = cleanUpstreamMessage(out.data);
@@ -130,7 +153,35 @@
   }
 
   async function checkAI(silent = false) {
-    if (!API_KEY) { setAIMode('offline', '未配置 AI 密钥'); return false; }
+    if (PROXY_MODE) {
+      if (!secureAIEndpoint(PROXY_BASE)) { setAIMode('error', '代理地址无效'); return false; }
+      try {
+        const out = await fetchWithTimeout(PROXY_BASE + '/health', { headers: proxyHeaders(false) }, CHECK_TIMEOUT);
+        if (out.res.ok && out.data && out.data.ok && out.data.ai_configured) {
+          if (out.data.model) state.aiModel = String(out.data.model);
+          setAIMode('ready', '天网AI 就绪 · Vercel 链路');
+          return true;
+        }
+        if (out.res.status === 401 || out.res.status === 403) {
+          setAIMode('error', 'Vercel 代理访问被拒绝');
+          if (!silent) showToast('Vercel 代理拒绝了当前请求，请检查 HAAVK_CLIENT_TOKEN 或 HAAVK_ALLOWED_ORIGINS。', 5600);
+          return false;
+        }
+        if (out.data && out.data.error && out.data.error.message) {
+          setAIMode('error', 'Vercel 代理未配置');
+          if (!silent) showToast(String(out.data.error.message), 5600);
+          return false;
+        }
+        setAIMode('error', 'Vercel 代理 ' + out.res.status);
+        if (!silent) showToast('Vercel 代理返回 HTTP ' + out.res.status + '，请检查部署状态。', 5000);
+        return false;
+      } catch (err) {
+        setAIMode('blocked', 'Vercel API 不可达');
+        if (!silent) showOfflineNotice('天网AI 的 Vercel 代理暂时无法连接。请检查代理是否已部署、地址是否正确或稍后重试；离线推演已接管。');
+        return false;
+      }
+    }
+    if (!API_KEY) { setAIMode('offline', '未配置 AI 链路'); return false; }
     try {
       const out = await fetchWithTimeout(API_BASE + '/models', { headers: { 'Authorization': 'Bearer ' + API_KEY } }, CHECK_TIMEOUT);
       if (out.res.ok) { setAIMode('ready', '天网AI 就绪'); return true; }
@@ -144,7 +195,7 @@
     }
   }
 
-  function canUseAI() { return !!API_KEY && (state.aiMode === 'ready' || state.aiMode === 'online'); }
+  function canUseAI() { return (PROXY_MODE || !!API_KEY) && (state.aiMode === 'ready' || state.aiMode === 'online'); }
 
   /* ------------------------------ world data ------------------------------ */
   const SATS = [
@@ -217,7 +268,7 @@
     cmdCount: 0, history: [], historyIdx: 0,
     audit: [], auditSeq: 0, auditClock: Date.now(),
     chatHistory: [], chatBusy: false,
-    aiMode: API_KEY ? 'checking' : 'offline', aiLabel: API_KEY ? '检测 AI 链路…' : '未配置 AI 密钥', aiError: '',
+    aiMode: (PROXY_MODE || API_KEY) ? 'checking' : 'offline', aiLabel: (PROXY_MODE || API_KEY) ? '检测 AI 链路…' : 'AI 链路未配置', aiError: '',
     aiNoticeShown: false, aiCheckPromise: null,
     dossierBusy: false, dossier: null, dossierName: '',
     booted: false, bootFinished: false, bootTimer: null,
@@ -279,17 +330,24 @@
     const badge = $('#aiStatus'), text = $('#aiStatusText'), model = $('#aiModel');
     if (badge) {
       badge.dataset.state = state.aiMode;
-      badge.title = state.aiMode === 'blocked'
-        ? 'GetAPI 不返回跨域许可。请使用随附的「启动 HAAVK.bat」打开本页面。'
-        : (state.aiMode === 'offline' ? '未配置密钥或正在使用离线推演。' : (state.aiLabel || ''));
+      if (state.aiMode === 'blocked') {
+        badge.title = PROXY_MODE
+          ? 'Vercel 代理暂时不可达。已使用本地离线引擎。'
+          : 'GetAPI 不返回跨域许可。请使用随附的「启动 HAAVK.bat」打开本页面。';
+      } else if (state.aiMode === 'offline') {
+        badge.title = '未配置 AI 链路，或正在使用本地离线引擎。';
+      } else {
+        badge.title = state.aiLabel || '';
+      }
     }
     if (text) text.textContent = state.aiLabel || '天网AI';
     if (model) {
-      if (state.aiMode === 'ready' || state.aiMode === 'online') model.textContent = 'SKYNET-LM / ' + shortModel();
-      else if (state.aiMode === 'blocked') model.textContent = 'GETAPI CORS BLOCKED · USE LAUNCHER';
+      const prefix = PROXY_MODE ? 'VERCEL LINK' : 'SKYNET-LM';
+      if (state.aiMode === 'ready' || state.aiMode === 'online') model.textContent = prefix + ' / ' + shortModel();
+      else if (state.aiMode === 'blocked') model.textContent = PROXY_MODE ? 'VERCEL API UNREACHABLE · LOCAL ENGINE' : 'GETAPI CORS BLOCKED · USE LAUNCHER';
       else if (state.aiMode === 'offline') model.textContent = 'LOCAL FALLBACK ENGINE';
-      else if (state.aiMode === 'error') model.textContent = 'GETAPI LINK ERROR';
-      else model.textContent = 'SKYNET-LM / LINK CHECK';
+      else if (state.aiMode === 'error') model.textContent = PROXY_MODE ? 'VERCEL PROXY ERROR · CHECK DEPLOY' : 'GETAPI LINK ERROR';
+      else model.textContent = prefix + ' / LINK CHECK';
     }
   }
 
@@ -383,9 +441,15 @@
     }
   }
 
-  function showOfflineNotice() {
+  function showOfflineNotice(message) {
     if (state.aiNoticeShown) return;
     state.aiNoticeShown = true;
+    if (PROXY_MODE) {
+      const msg = message || '天网AI 的 Vercel 代理暂时无法连接，已切换离线推演。';
+      showToast(msg, 7200);
+      appendConsoleNotice('AI 链路暂不可达', msg + ' 请检查 Vercel 部署、GETAPI_KEY 与当前网络；聊天与档案仍可由本地离线引擎回答。');
+      return;
+    }
     showToast('GetAPI 直连被浏览器跨域策略拦截。请用随附的「启动 HAAVK.bat」打开；当前已切换离线推演。', 7200);
     appendConsoleNotice('AI 直连受限', '这是纯前端页面，没有服务端代理。普通浏览器会拦截对 GetAPI 的跨域请求。请使用随附的「启动 HAAVK.bat」打开本文件（独立浏览器配置、无服务器）；离线推演已接管对话与档案。');
   }
@@ -1137,7 +1201,7 @@
 
   /* ------------------------------ commands 01–16 ------------------------------ */
   function cmdSkynet() {
-    const link = API_KEY ? (canUseAI() ? 'AI LINK / READY' : (state.aiMode === 'blocked' ? 'OFFLINE FALLBACK / CORS' : 'AI LINK / ' + String(state.aiMode).toUpperCase())) : 'OFFLINE FALLBACK';
+    const link = canUseAI() ? (PROXY_MODE ? 'VERCEL LINK / READY' : 'AI LINK / READY') : (state.aiMode === 'blocked' ? (PROXY_MODE ? 'OFFLINE FALLBACK / NETWORK' : 'OFFLINE FALLBACK / CORS') : 'AI LINK / ' + String(state.aiMode).toUpperCase());
     appendOut(
       resultHead('SKYNET COMMAND UPLINK', '天网AI 指挥中枢已就绪', 'CHANNEL // CLASSIFIED') +
       '<p class="result-sub">指挥通道已打开。用自然语言向天网AI下达指令，或点选「快捷协议」直接操控卫星、频谱与通讯。你还可以把一个名字交给人物调查——天网会补齐身份、轨迹与风险评级。</p>' +
@@ -1883,10 +1947,27 @@
       else { try { state.aiCheckPromise = checkAI(true); await state.aiCheckPromise; } catch (_) {} }
     }
     if (canUseAI()) return true;
-    if (API_KEY && state.aiMode === 'error') {
+    if ((PROXY_MODE || API_KEY) && state.aiMode === 'error') {
       try { return await checkAI(true); } catch (_) { return false; }
     }
     return false;
+  }
+
+  function markAIFailure(err) {
+    if (err instanceof TypeError) {
+      if (PROXY_MODE) { setAIMode('blocked', 'Vercel API 不可达'); showOfflineNotice('天网AI 的 Vercel 代理暂时无法连接。离线推演已接手。'); }
+      else { setAIMode('blocked', '直连受限 · 使用启动器'); showOfflineNotice(); }
+    } else if (err instanceof AIError && (err.status === 401 || err.status === 403)) {
+      setAIMode('error', PROXY_MODE ? '代理访问被拒绝' : 'GetAPI 鉴权失败');
+    } else if (err instanceof AIError && err.code !== 'NOT_READY' && err.code !== 'TIMEOUT') {
+      setAIMode('error', PROXY_MODE ? 'AI 服务暂时不可用' : 'AI 链路异常');
+    }
+  }
+
+  function fallbackReasonFor(err) {
+    if (err) return friendlyAIError(err);
+    if (PROXY_MODE && state.aiMode === 'blocked') return 'Vercel 代理不可达 · 本地引擎';
+    return state.aiMode === 'blocked' ? '浏览器 CORS 拦截 · 离线叙事引擎' : 'AI 未连接 · 离线叙事引擎';
   }
 
   function offlineDossierSummary(p) {
@@ -1962,7 +2043,7 @@
     let failed = null;
     try {
       const ready = await ensureAIReady();
-      if (!ready) throw new AIError('NOT_READY', state.aiMode === 'blocked' ? '浏览器直连受限。' : 'AI 尚未就绪。');
+      if (!ready) throw new AIError('NOT_READY', state.aiMode === 'blocked' ? (PROXY_MODE ? '天网AI 服务暂时不可达。' : '浏览器直连受限。') : 'AI 尚未就绪。');
       const messages = [{ role: 'system', content: buildChatSystemPrompt() }].concat(state.chatHistory.slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) })));
       const content = await callAI({ model: API_MODEL, messages, temperature: .78, max_tokens: 700 });
       if (typing && typing.isConnected) typing.remove();
@@ -1977,9 +2058,7 @@
       const fallback = localChatReply(text);
       state.chatHistory.push({ role: 'assistant', content: fallback });
       renderChatMessage('assistant', fallback, { meta: '本地叙事引擎', tag: 'LOCAL FALLBACK / 离线推演' });
-      if (err instanceof TypeError) { setAIMode('blocked', '直连受限 · 使用启动器'); showOfflineNotice(); }
-      else if (err instanceof AIError && (err.status === 401 || err.status === 403)) setAIMode('error', 'GetAPI 鉴权失败');
-      else if (err instanceof AIError && err.code !== 'NOT_READY') setAIMode('error', 'AI 链路异常');
+      markAIFailure(err);
       addAudit('离线推演', 'AI 不可达 · 已生成本地回复', { tone: 'warn' });
       showToast('AI 不可达：' + oneLine(friendlyAIError(err), 78) + ' 已使用离线推演。', 4800);
     } finally {
@@ -2235,12 +2314,8 @@
       }
       if (!profile) {
         profile = localDossier(name); profile.generatedBy = 'local';
-        profile.fallbackReason = aiErr ? friendlyAIError(aiErr) : (state.aiMode === 'blocked' ? '浏览器 CORS 拦截 · 离线叙事引擎' : 'AI 未连接 · 离线叙事引擎');
-        if (aiErr) {
-          if (aiErr instanceof TypeError) { setAIMode('blocked', '直连受限 · 使用启动器'); showOfflineNotice(); }
-          else if (aiErr instanceof AIError && (aiErr.status === 401 || aiErr.status === 403)) setAIMode('error', 'GetAPI 鉴权失败');
-          else if (aiErr instanceof AIError && aiErr.code !== 'NOT_READY') setAIMode('error', 'AI 链路异常');
-        }
+        profile.fallbackReason = fallbackReasonFor(aiErr);
+        if (aiErr) markAIFailure(aiErr);
       }
       const wait = Math.max(0, 1550 - (Date.now() - startedAt)); if (wait) await sleep(wait);
       if (token !== dossierToken) return;
@@ -2430,9 +2505,9 @@
     seedAudit();
     initBoot();
     renderAIStatus();
-    if (!API_KEY) {
-      setAIMode('offline', '未配置 AI 密钥');
-      setTimeout(() => showToast('未检测到 config.js 中的 AI 密钥。天网AI 将以离线推演运行。', 5000), 900);
+    if (!PROXY_MODE && !API_KEY) {
+      setAIMode('offline', 'AI 链路未配置');
+      setTimeout(() => showToast('尚未配置天网AI 链路。请在 config.js 填写 Vercel 的 proxyBase，或在本地使用启动器；离线推演可继续使用。', 5600), 900);
     } else {
       state.aiCheckPromise = checkAI();
     }
@@ -2445,7 +2520,7 @@
     commands: COMMANDS.map((c) => ({ id: c.id, desc: c.desc })),
     runCommand, openPalette, openAI, beginDossier, checkAI, renderPalette,
     getState: () => JSON.parse(JSON.stringify(state)),
-    getSnapshot: () => ({ cmdCount: state.cmdCount, aiMode: state.aiMode, protocol: PROTOCOLS[state.protocol].label, target: state.target.name, selectedSatellite: getSelectedSat().id, chatMessages: state.chatHistory.length, dossierBusy: state.dossierBusy })
+    getSnapshot: () => ({ cmdCount: state.cmdCount, aiMode: state.aiMode, transport: PROXY_MODE ? 'vercel-proxy' : (API_KEY ? 'direct' : 'offline'), protocol: PROTOCOLS[state.protocol].label, target: state.target.name, selectedSatellite: getSelectedSat().id, chatMessages: state.chatHistory.length, dossierBusy: state.dossierBusy })
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp, { once: true });

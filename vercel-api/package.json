@@ -1,0 +1,13 @@
+{
+  "name": "haavk-vercel-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vercel Serverless proxy for HAAVK AI Terminal — keeps GETAPI_KEY server-side.",
+  "scripts": {
+    "dev": "vercel dev",
+    "check": "node --check api/chat.js && node --check api/health.js && node --check lib/haavk.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

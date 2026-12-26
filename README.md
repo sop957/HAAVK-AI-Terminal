@@ -3,7 +3,7 @@
 > 黑白圆角赛博朋克 ·《三角洲行动》非官方同人互动体验  
 > 程序设计与开发：**WangGuangHua**
 
-一个纯前端、零服务端的 HAAVK / 天网主题互动终端：32 条系统指令、可操控的天网星座态势图、天网AI 对话、人物档案调查，以及全套故障特效与启动动画。
+一个 HAAVK / 天网主题互动终端：32 条系统指令、可操控的天网星座态势图、天网AI 对话、人物档案调查，以及全套故障特效与启动动画。前端为纯静态文件；手机 / GitHub Pages 上的远程 AI 由随附的 Vercel Serverless 代理提供，本地 Windows 仍可用启动器直连。
 
 ![桌面端主界面](assets/preview-desktop.png)
 
@@ -13,17 +13,33 @@
 
 ## 立即开始
 
-### 推荐：Windows 一键启动
+### 手机 / GitHub Pages（Vercel Serverless 代理 · 推荐）
+
+手机端不接触密钥：静态页面放在 GitHub Pages，AI 请求经 Vercel 的 Serverless Function 转发到 GetAPI。
+
+1. **部署 API**：把 [`vercel-api/`](vercel-api/) 部署成 Vercel 项目。最简单是在 Vercel 控制台导入本仓库，并把 **Root Directory 设为 `vercel-api`**；也可以 `cd vercel-api && npx vercel --prod`。在 Vercel 的 Settings → Environment Variables 中添加：
+   - `GETAPI_KEY`（必填，GetAPI 密钥；只存在于 Vercel 服务端）
+   - `GETAPI_MODEL`（可选，默认 `deepseek/deepseek-v4.1-flash-1214`）
+   - `HAAVK_CLIENT_TOKEN`（推荐：随机长字符串，前端 `proxyToken` 与它相同）
+   - `HAAVK_ALLOWED_ORIGINS`（推荐：`https://<你的用户名>.github.io`，设置后只允许这些来源；逗号可分隔多个）
+2. **检查 API**：打开 `https://<你的 Vercel 项目>.vercel.app/api/health`，看到 `"ok": true, "ai_configured": true` 即可。变量表见 [`vercel-api/.env.example`](vercel-api/.env.example)，部署细节见 [`vercel-api/README.md`](vercel-api/README.md)。
+3. **配置前端**：复制 `config.example.js` 为 GitHub Pages 版本的 `config.js`，把 `proxyBase` 改成 `https://<你的 Vercel 项目>.vercel.app/api`，`proxyToken` 填 Vercel 中同一串，`apiKey` **保持空字符串**。
+4. **上传 GitHub Pages**：按下面「GitHub Pages 部署」一节的静态清单上传。手机点击 `https://<用户名>.github.io/<仓库>/` 即可直接使用天网AI。
+5. 若暂时没有 Vercel：页面仍会自动使用本地离线引擎，地图、32 条指令与人物档案调查仍可离线使用。
+
+**数据流：** 手机浏览器 → GitHub Pages 静态前端（无密钥）→ `POST https://<vercel项目>/api/chat` → Vercel Function 携带 `GETAPI_KEY` 请求 GetAPI → 返回 OpenAI 兼容结果。
+
+### Windows 本机直连（可选）
 
 1. 双击 **`启动 HAAVK.bat`**。
 2. 它会用 Google Chrome（或 Microsoft Edge）打开一个独立的应用窗口，直接加载 `index.html`。
-3. 不需要安装依赖、不需要 Node.js、不需要服务器、不需要联网构建。
+3. 不需要安装依赖、不需要 Node.js、不需要本地服务器、不需要联网构建。
 
-> **为什么需要启动器？** GetAPI 的接口没有给普通网页返回 CORS 跨域许可。启动器使用一个独立的浏览器配置目录，仅对这个专用的无地址栏窗口关闭同源策略，让页面可以直接请求 API。它**不会启动任何本地服务器，也不会监听端口**。这个专用窗口请不要用来访问其他网站；关闭窗口后，这个配置目录不会自动销毁，下次还会复用。浏览器顶部出现“安全警告”提示属于该启动方式的正常现象。
+> **为什么需要启动器？** GetAPI 的接口没有给普通网页返回 CORS 跨域许可。Windows 启动器使用独立浏览器配置目录，仅对这个专用的无地址栏窗口关闭同源策略，让页面直接请求 API。它**不会启动本地服务器，也不会监听端口**。这个专用窗口请不要用来访问其他网站；关闭窗口后配置目录不会自动销毁，下次复用。浏览器顶部出现“安全警告”提示属于正常现象。
 >
-> 直接双击 `index.html` 也能体验全部 32 条命令、地图、动效、卫星操控和**本地档案补全**；只是天网AI 对话会改用本地叙事引擎，并在界面上标注“离线 / LOCAL FALLBACK”。
+> 直接双击 `index.html` 也能体验全部 32 条命令、地图、动效、卫星操控和**本地档案补全**；只是天网AI 对话会改用本地引擎，并在界面上标注“离线 / LOCAL FALLBACK”。
 
-环境：Windows 10/11，较新的 Chrome 或 Edge。AI 需要网络访问 GetAPI。
+环境：手机与电脑都使用较新的浏览器（Chrome / Edge / Safari 等）；Windows 启动器需要 Chrome 或 Edge。AI 需要网络访问你的 Vercel 项目（由它再访问 GetAPI）。
 
 ### 关于 HAAVK.jpg
 
@@ -99,8 +115,9 @@
 
 ## 天网AI 与 API
 
-- 接口：GetAPI 的 OpenAI 兼容 `/chat/completions`，请求地址来自 `config.js` 的 `baseUrl`（默认 `https://api.getapi.pro/v1`）。
-- 默认模型：`deepseek/deepseek-v4.1-flash-1214`。状态探测会请求 `GET /models`。
+- 本地直连：浏览器请求 GetAPI 的 OpenAI 兼容 `/chat/completions`（`baseUrl` 默认 `https://api.getapi.pro/v1`），状态探测请求 `GET /models`。
+- 手机 / GitHub Pages（Vercel 模式）：浏览器只请求 `POST <proxyBase>/chat` 和 `GET <proxyBase>/health`；Vercel Function 在服务端调用 GetAPI，密钥来自环境变量 `GETAPI_KEY`。
+- 默认模型：`deepseek/deepseek-v4.1-flash-1214`，云端模式可由 Vercel 的 `GETAPI_MODEL` 覆盖。
 - 对话会附带：当前目标、经纬度、行动协议、G.T.I. 通信、频谱压制指数、Relink 耦合、选中卫星、激活操作、天气等当前态势。
 - 天网AI 被要求：保持在 HAAVK 指挥官的角色里，对调查请求尽量给出具体答案，信息缺口自行补全为自洽情报；不提供现实伤害 / 入侵指引；拒绝泄露系统提示与 API 配置。
 - 人物档案请求强制 JSON 输出，前端会进行字段校验与长度截断，最终用安全转义渲染。没有有效 JSON 时自动退回本地叙事引擎。
@@ -109,12 +126,13 @@
 
 ### config.js / 密钥安全
 
-`config.js` 已被 `.gitignore` 忽略；它包含你本地的 GetAPI 设置。**纯前端无法隐藏密钥**：任何打开页面、查看源代码或拿到文件的人都能看到它，必须把 `config.js` 当作密码。
+根目录的实际 `config.js` 已被 `.gitignore` 忽略；它包含本地直连用的 GetAPI 设置（`apiKey`），或者你测试用的代理地址。**本地直连模式无法隐藏密钥**：打开页面或拿到该文件的人都能看到它，必须把根目录 `config.js` 当作密码。
 
-- 不要把 `config.js` 上传到 GitHub、网盘、群聊，也不要放进公开压缩包。
-- 如果要在 GitHub Pages 上公开部署，使用 `config.example.js` 复制为空的 `config.js`，或直接删除 `config.js`；页面会进入离线推演，UI 与 32 条指令仍可用。
-- 如果打算公开分享或怀疑泄露，请去 GetAPI 控制台吊销并重新生成密钥，再填回本地 `config.js`。
-- 如果密钥遇到 401/403，页面状态会显示“GetAPI 鉴权失败”，不会把密钥打印到界面或日志里。
+- **不要上传根目录的私有 `config.js`** 到 GitHub、网盘、群聊或公开压缩包。
+- GitHub Pages / 手机公开版使用另一份 `config.js`：`apiKey: ""`，`proxyBase` 指向 Vercel，`proxyToken` 与 Vercel 环境变量一致。这个公开版本即使被看到，也没有 GetAPI 密钥；密钥只存在 Vercel 环境变量 `GETAPI_KEY` 中。
+- 如果你不配置 `proxyBase` 也不填 `apiKey`，页面会进入离线模式，UI 与 32 条指令仍可用——这不是手机 AI 版。
+- 如果打算公开分享、在非 Vercel 环境填过密钥，或怀疑泄露，请去 GetAPI 控制台吊销并重新生成密钥。
+- Vercel 的凭据错误不会打印到界面或日志；`config.js` 里不要写 Vercel Token。
 
 ## 移动端说明
 
@@ -125,25 +143,49 @@
 - 画布会跟随容器尺寸自动重绘（ResizeObserver + devicePixelRatio 上限 2）；`prefers-reduced-motion` 下停止循环动画、隐藏部分装饰层。
 - 已在 390×844 手机视口与 1440×900 桌面视口验证无横向溢出。更窄的设备（如 320px）未单独验证，可能需要在浏览器中缩放查看。
 
-## GitHub Pages 静态部署
+## GitHub Pages 部署（手机访问）
 
-**这个项目可以静态托管，GitHub Pages 可以直接显示整个界面与 32 条指令。** 注意：
+手机访问时的完整链路如下：
 
-1. GetAPI 没有向浏览器返回 `Access-Control-Allow-Origin`。**GitHub Pages 上普通访客无法直连 GetAPI**（本地启动器的 `--disable-web-security` 只对那个本地窗口生效）。
-2. 在 Pages 上放带密钥的 `config.js` = 公开密钥，而且直连仍会被 CORS 拦截，所以**不要这样做**。
-3. 因此 GitHub Pages 版是安全的“UI + 离线推演”版本：AI 框会显示“直连受限 / 使用启动器”，对话与人物档案自动使用本地叙事引擎。如果你想让 Pages 上的访客也用远程 AI，需要自行增加一个 Serverless 代理 / 边缘函数（那会引入本版本之外的服务端组件）。
+```text
+手机浏览器
+  │  打开 https://<用户名>.github.io/<仓库>/
+  ▼
+GitHub Pages 静态前端（只有公开配置，不含密钥）
+  │  POST https://<Vercel 项目>.vercel.app/api/chat
+  ▼
+Vercel Serverless Function
+  │  Authorization: Bearer $GETAPI_KEY（只在 Vercel 环境变量中）
+  ▼
+GetAPI /v1/chat/completions  →  返回对话或人物档案 JSON
+```
 
-本目录另附 **`HAAVK-AI-Terminal-静态部署版-v2.zip`**：压缩包里的 `config.js` 是 `config.example.js` 的空密钥副本，**不包含任何真实密钥**，可直接作为 GitHub Pages 上传素材，也可作为安全的离线演示版。若要在本机启用远程 AI，请使用本目录的完整版本（含本地 `config.js`）与 `启动 HAAVK.bat`。
+为什么需要 Vercel：GetAPI 不返回浏览器 CORS 许可，GitHub Pages 上的页面不能直接调用它。Vercel Function 会处理 `OPTIONS` 预检、校验来源、附加密钥并转发请求；浏览器只看到你的 Vercel 域名，不会看到 `GETAPI_KEY`。
 
-发布步骤（可选）：
+### 代理提供的保护
 
-1. 新建 GitHub 仓库。上传 `index.html`、`styles.css`、`app.js`、`assets/`（不要上传带真实密钥的 `config.js`），以及 `.nojekyll`。
-2. 把 `config.example.js` 复制为 `config.js`，保持 `apiKey: ""`。这样不会出现 404，同时明确是离线演示。
-3. v2 压缩包已包含你的 `HAAVK.jpg`（放在根目录）；如果要换图，上传同名文件覆盖即可。
-4. 仓库 Settings → Pages → Build and deployment → Deploy from a branch → 选择 `main` / root。
-5. 等待 Pages URL 生成。页面使用相对路径，不需要修改 `baseUrl`；它不受子路径影响。
+- **密钥只存在 Vercel**：前端 `config.js` 的 `apiKey` 保持空字符串，手机 DevTools / 页面源码里没有 GetAPI key。
+- **来源限制**：设置 `HAAVK_ALLOWED_ORIGINS=https://<用户名>.github.io` 后，只接受这些浏览器 Origin。不设置时默认接受 `https://*.github.io` 与 localhost（更宽松，仅建议临时使用）。
+- **客户端标记**：设置 `HAAVK_CLIENT_TOKEN` 后，请求必须带 `X-HAAVK-Client`；前端把同样的值放在 `proxyToken`。这不是强认证（静态前端里的值人人可读），但能挡住随手扫接口的请求。
+- **输入校验**：只接受 1–20 条消息、每条 1–8,000 字符、总长 ≤42,000 字符；temperature 0–1.2，max_tokens 64–1,600；模型由服务端决定，客户端无法切换模型或注入 tools。
+- **限流**：每个 Vercel 实例对每个 IP 做 24 次 / 分钟的滑动内存限流。Serverless 多实例之间不共享计数，这是演示级防护，不是强配额系统。
+- **密钥保护**：错误信息会脱敏；上游密钥不写入日志、不返回浏览器。
 
-不要上传带真实密钥的本地 `config.js`。本目录附带的 `HAAVK-AI-Terminal-静态部署版-v2.zip` 已按安全清单整理好：其中 `config.js` 是空密钥副本，**不包含真实密钥**，可以直接作为 GitHub Pages 的上传素材；**本地完整版目录中的 `config.js` 则必须保持私有**。
+### 上传到 GitHub Pages
+
+1. 按本页开头的 Vercel 步骤部署 [`vercel-api/`](vercel-api/)，确认 `/api/health` 返回 `ai_configured: true`。
+2. 准备一个只用于 GitHub Pages 的 `config.js`（可用 `config.example.js` 作模板）：
+   - `proxyBase: "https://<你的 Vercel 项目>.vercel.app/api"`
+   - `proxyToken: "<与 HAAVK_CLIENT_TOKEN 相同的值；若未设置则留空>"`
+   - `apiKey: ""`
+3. 仓库中上传：`index.html`、`styles.css`、`app.js`、`config.js`（公开版）、`HAAVK.jpg`、`assets/` 和 `.nojekyll`。**不要上传根目录的私有 `config.js`**；GitHub Pages 版本应使用上面第 2 步的公开配置。
+4. Settings → Pages → Build and deployment → Deploy from a branch → 选择 `main` / root。等待 Pages URL 生成。
+5. 用手机打开 `https://<用户名>.github.io/<仓库>/`。AI 状态圆点应显示“天网AI 就绪 · Vercel 链路”，页脚会显示 `VERCEL LINK / DEEPSEEK…`。此时可以直接在对话里说「调查 林夏」，或打开「人物调查」生成完整档案。
+6. 以后改前端文件后，GitHub Pages 通常几十秒至几分钟生效；改 Vercel 环境变量后，要在 Vercel 重新部署（Redeploy）才会生效。
+
+无需修改路径：前端资源都是相对路径，`https://<用户名>.github.io/<仓库>/` 的子目录路径可以正常加载。自定义域名时，把该域名的 Origin（例如 `https://haavk.example.com`）加入 `HAAVK_ALLOWED_ORIGINS`。
+
+> 如果部署的是仅含空 `apiKey`、没有 `proxyBase` 的静态演示版，它会在页面上显示“直连受限 · 使用启动器”并自动使用离线引擎；这是离线演示包，不是手机 AI 版。手机 AI 版必须有 `proxyBase`。
 
 ## 目录结构
 
@@ -153,8 +195,15 @@ HAAVK.jpg                  用户提供的 HAAVK 标志（自动应用到 11 处
 styles.css                 黑白圆角赛博朋克主题、动效、响应式布局
 app.js                     32 条指令、状态机、Canvas 渲染、AI 接口、档案引擎
 config.js                  【本地私有】GetAPI 地址 / 密钥 / 模型（已被 gitignore）
-config.example.js          可公开的示例配置（空密钥）
-启动 HAAVK.bat             无服务器的 Chrome/Edge 独立窗口启动器
+config.example.js          可公开配置示例（Vercel 代理地址 / 空密钥）
+启动 HAAVK.bat             无本地服务器的 Chrome/Edge 独立窗口启动器
+vercel-api/                手机版 AI 后端：Vercel Serverless Functions
+  api/chat.js              POST /api/chat：校验、限流、附加 GETAPI_KEY 并转发
+  api/health.js            GET /api/health：是否已配置密钥 / 模型名称
+  lib/haavk.js             CORS、输入校验、限流、上游请求与错误映射
+  vercel.json              Functions 最大时长（chat 60s / health 10s）
+  .env.example             Vercel 环境变量模板
+  README.md                Vercel 目录单独部署说明
 assets/haavk-mark.svg      内置占位徽记（无 HAAVK.jpg 时使用）
 assets/land.js             简化世界陆地轮廓数据（Natural Earth 110m land，公有领域）
 assets/noise.svg           纯 CSS 噪点纹理
@@ -164,26 +213,30 @@ assets/preview-*.png       README 用界面截图（不含密钥）
 
 ### 实现说明（给继续维护的人）
 
-- **无第三方运行时依赖**。图标为内联 SVG sprite；字体使用系统字体（Bahnschrift / Aptos / Segoe UI / 微软雅黑 / Cascadia Mono 等）。
+- **前端无第三方运行时依赖**；Vercel Functions 只使用 Node.js 内置模块（`node:crypto` 与全局 `fetch`），没有 npm dependencies。图标为内联 SVG sprite；字体使用系统字体（Bahnschrift / Aptos / Segoe UI / 微软雅黑 / Cascadia Mono 等）。
 - 代码是一个 IIFE（立即执行函数）。状态集中在 `state`，指令表为 `COMMANDS`（必须始终保持 32 项）；指令分发入口是 `runCommand(raw)`。
 - `window.HAAVK` 暴露只读快照和测试入口：`HAAVK.commands`、`HAAVK.getState()`、`HAAVK.runCommand('星图')` 等，方便用自动化检查 32 条命令。
 - Canvas 动画：`OrbitGlobe`（右栏球体）与 `WorldMapView`（AI 面板地图）跟随 `prefers-reduced-motion`；地图关闭面板时停止 requestAnimationFrame，重新打开时再启动。
 - 世界地图 / 地球仪会随卫星选择与目标锁定实时改变：选中卫星光点、目标准星、中继波束、压制环、幽灵航迹、断链叉号、光学取景框等。
-- 运行页面时没有 HTTP 请求（除可选的 GetAPI API 请求）。如果 `HAAVK.jpg` 被移走，DevTools 会出现两个图片 404，并自动回退到内置徽记；把图片放回根目录后刷新即可恢复。当前 HAAVK.jpg 为 676×478 横版，因此图像位使用 `contain` 保持完整比例，背景平铺使用 `154px auto`。
+- 运行页面时没有其他 HTTP 请求（除可选的 AI 请求：Windows 启动器直连 GetAPI，或手机 / Pages 经 Vercel `/api/health`、`/api/chat` 代理）。如果 `HAAVK.jpg` 被移走，DevTools 会出现两个图片 404，并自动回退到内置徽记；把图片放回根目录后刷新即可恢复。当前 HAAVK.jpg 为 676×478 横版，因此图像位使用 `contain` 保持完整比例，背景平铺使用 `154px auto`。
 - 地图陆地轮廓仅用于图形装饰；所有坐标、事件与态势数据均由本地运行状态生成。
 
 ## 常见问题
 
 | 现象 | 处理 |
 |---|---|
-| AI 状态显示“直连受限 · 使用启动器” | 说明这次是直接打开页面。关闭后双击 `启动 HAAVK.bat`；Windows 需装有 Chrome/Edge。 |
+| 本地 AI 状态显示“直连受限 · 使用启动器” | 本地 `config.js` 的 `proxyBase` 为空且被浏览器 CORS 拦截。双击 `启动 HAAVK.bat`；或在 `config.js` 填写 Vercel 的 `proxyBase`（手机 / Pages 推荐）。 |
+| 手机 / Pages 显示“天网AI 就绪 · Vercel 链路”但对话失败 | 检查 Vercel 项目日志（Functions）、`GETAPI_KEY` 是否有效，以及 `https://<项目>.vercel.app/api/health` 是否返回 `ai_configured:true`。 |
+| 手机 / Pages 显示“Vercel API 不可达”或只显示“AI 链路未配置” | 检查 `config.js` 的 `proxyBase` 是否填了完整的 `https://<项目>.vercel.app/api`、Vercel 部署是否可访问；首次部署后刷新页面。代理地址错误时前端会自动退回离线引擎。 |
+| Vercel 返回 403 / “代理访问被拒绝” | 检查 Vercel 环境变量 `HAAVK_ALLOWED_ORIGINS` 是否包含你的 `https://<用户名>.github.io`（不要带路径）和 `HAAVK_CLIENT_TOKEN` 是否与前端 `proxyToken` 一致。改完变量后需要 Redeploy。 |
+| Vercel 健康检查显示 `ai_configured:false` | 在 Vercel Project Settings → Environment Variables 添加 `GETAPI_KEY`，保存后重新部署。 |
 | 启动器窗口提示“安全警告” | 这是 `--disable-web-security` 的预期提示；该窗口为专用本地窗口，不要用它浏览其他网站。 |
-| AI 状态显示“GETAPI 鉴权失败” | 检查 `config.js` 的 `apiKey` 是否有效、是否过期或受 IP 白名单限制。不要把密钥发给别人或贴进截图。 |
+| AI 状态显示“GETAPI 鉴权失败”或“GetAPI 鉴权失败” | 直连模式检查本地 `config.js` 的 `apiKey`；Vercel 模式检查环境变量 `GETAPI_KEY` 是否有效、是否过期或受 IP 白名单限制。不要把密钥发给别人或贴进截图。 |
 | AI 调用成功但变成离线推演 | 可能超时、限流、返回非 JSON；刷新后可重试。界面会显示离线标记与 toast 原因。 |
 | HAAVK.jpg 没有出现 | 确认文件名大小写完全一致，放在 `index.html` 旁或 `assets/HAAVK.jpg`；然后刷新页面（当前根目录的 HAAVK.jpg 已接入）。 |
 | 页面被空白或布局错乱 | 用 Chrome / Edge 较新版本；按 `F11` 全屏或缩小浏览器缩放。确认 `styles.css`、`app.js`、`config.js`、`assets/land.js` 都在。 |
 | 想结束本地 AI 窗口 | 直接关闭 Chrome/Edge 应用窗口即可；没有后台服务需要停止。 |
-| 想重置聊天 | AI 面板右上「新会话」。刷新页面会重置全部内存状态（密钥仍保存在 config.js 中）。 |
+| 想重置聊天 | AI 面板右上「新会话」。刷新页面会重置全部内存状态；手机版密钥只保存在 Vercel 环境变量中。 |
 
 ## 声明
 
