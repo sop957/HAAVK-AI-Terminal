@@ -55,7 +55,7 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line); border-bottom-color
 /* -------------------------- atmosphere -------------------------- */
 .bg-field {
   position: fixed; inset: -24%; z-index: 0; pointer-events: none;
-  background-image: var(--mark-url); background-repeat: repeat; background-size: 154px 154px;
+  background-image: var(--mark-url); background-repeat: repeat; background-size: 154px auto;
   filter: grayscale(1) contrast(1.55) brightness(1.22); opacity: .043;
   transform: rotate(-10deg) scale(1.12); animation: bgDrift 95s linear infinite;
 }
@@ -169,7 +169,7 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line); border-bottom-color
 .topbar { flex: 0 0 48px; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 4px; }
 .top-brand { display: flex; align-items: center; gap: 11px; flex: 0 0 auto; min-width: 0; }
 .top-mark { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 13px; background: #0b0b0b; overflow: hidden; display: block; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); flex: 0 0 auto; }
-.top-mark img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.06); }
+.top-mark img { width: 100%; height: 100%; object-fit: contain; filter: grayscale(1) contrast(1.06); }
 .top-name { display: flex; align-items: baseline; gap: 11px; min-width: 0; }
 .top-name > b { font: 700 20px/1 var(--display); letter-spacing: .18em; }
 .top-name > span { font-size: 12px; line-height: 1.25; font-weight: 600; letter-spacing: .03em; white-space: nowrap; }

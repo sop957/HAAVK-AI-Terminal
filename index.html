@@ -137,7 +137,7 @@
           <b>WangGuangHua</b>
           <span class="credit-sub"><span>PRINCIPAL ENGINEER</span><span>BUILD 32.2035</span></span>
         </button>
-        <p class="side-disclaimer"><span class="dot dot-small"></span> 非官方同人互动体验。<br>所有监控与档案均为虚构演绎。</p>
+        <p class="side-disclaimer"><span class="dot dot-small"></span> 非官方同人作品 · 与权利方无关联</p>
       </aside>
 
       <!-- 主控制区 -->
@@ -257,13 +257,13 @@
             <div class="trace-watermark" aria-hidden="true"></div>
             <span class="eyebrow">SUBJECT TRACE / 人物调查</span>
             <h3>把一个名字，<br>交给天网。</h3>
-            <p>AI 将即兴生成一份完全虚构的人物档案。不是查询，是推演。</p>
+            <p>把名字交给天网，它会补全身份、关系、风险与三段轨迹。</p>
             <form id="quickTraceForm">
-              <label class="sr-only" for="quickTraceInput">输入虚构角色名字</label>
+              <label class="sr-only" for="quickTraceInput">输入人物名字或代号</label>
               <input id="quickTraceInput" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="输入一个名字…" aria-describedby="traceError">
-              <button type="submit" aria-label="生成虚构人物档案"><svg class="ico"><use href="#i-arrow-up"/></svg></button>
+              <button type="submit" aria-label="调取人物档案"><svg class="ico"><use href="#i-arrow-up"/></svg></button>
             </form>
-            <small id="traceError" role="alert">仅虚构角色推演 · 不对应现实个人信息</small>
+            <small id="traceError" role="alert">输入名字，调取天网档案</small>
           </section>
 
           <section class="quick-card">
@@ -284,7 +284,7 @@
         </aside>
       </div>
 
-      <footer class="ai-foot"><span>FICTIONAL SIMULATION // NO REAL SURVEILLANCE CAPABILITY</span><span>OPERATOR Ω-07 · DEV <b>WangGuangHua</b></span><span class="ai-foot-model" id="aiModel">SKYNET-LM / LINK CHECK</span></footer>
+      <footer class="ai-foot"><span>HAAVK INTERNAL FABRIC // AUTHORIZED EYES ONLY</span><span>OPERATOR Ω-07 · DEV <b>WangGuangHua</b></span><span class="ai-foot-model" id="aiModel">SKYNET-LM / LINK CHECK</span></footer>
     </section>
   </div>
 
@@ -304,12 +304,12 @@
     </section>
   </div>
 
-  <!-- 虚构人物档案 -->
+  <!-- 人物档案 -->
   <div class="overlay dossier-overlay" id="dossierOverlay" hidden>
     <section class="dossier-window" role="dialog" aria-modal="true" aria-labelledby="dossierTitle">
       <header class="dossier-head">
-        <div class="dossier-brand"><span class="dossier-head-mark"><img data-mark src="assets/haavk-mark.svg" alt="HAAVK 标志"></span><div><span class="eyebrow">HAAVK SKYNET / SUBJECT SIMULATION</span><h2 id="dossierTitle">人物档案推演</h2></div></div>
-        <div class="dossier-head-meta"><span class="fictional-tag">FICTIONAL PROFILE</span><button class="icon-btn" id="dossierClose" type="button" aria-label="关闭人物档案"><svg class="ico"><use href="#i-close"/></svg></button></div>
+        <div class="dossier-brand"><span class="dossier-head-mark"><img data-mark src="assets/haavk-mark.svg" alt="HAAVK 标志"></span><div><span class="eyebrow">HAAVK SKYNET / SUBJECT ARCHIVE</span><h2 id="dossierTitle">人物档案</h2></div></div>
+        <div class="dossier-head-meta"><span class="fictional-tag">ARCHIVE / Ω-CLEARANCE</span><button class="icon-btn" id="dossierClose" type="button" aria-label="关闭人物档案"><svg class="ico"><use href="#i-close"/></svg></button></div>
       </header>
       <div class="dossier-stage" id="dossierStage">
         <div class="dossier-scan" id="dossierScan">
@@ -321,17 +321,17 @@
             <span class="scan-id">SUBJECT // <b id="scanHash">0000</b></span>
           </div>
           <div class="scan-copy">
-            <span class="eyebrow">SIMULATED SUBJECT TRACE</span>
-            <h3>正在让天网<br>推演一个名字。</h3>
+            <span class="eyebrow">SUBJECT TRACE / ARCHIVE BUILD</span>
+            <h3>正在调取<br>这个名字。</h3>
             <div class="scan-name" id="scanName">—</div>
             <div class="scan-log" id="dossierScanLog" aria-live="polite"></div>
             <div class="scan-progress"><i id="dossierProgress"></i></div>
-            <p class="scan-note">这不是数据库检索。AI 只会生成一个虚构角色，所有字段均为剧情演绎。</p>
+            <p class="scan-note">从名字出发，天网会补全身份、关系、风险与三段档案轨迹。</p>
           </div>
         </div>
         <div class="dossier-result" id="dossierResult" hidden></div>
       </div>
-      <footer class="dossier-foot"><span>NO REAL PERSON DATA WERE QUERIED // SIMULATION ONLY</span><span>SKYNET AI × ARCHIVE ENGINE · BY <b>WangGuangHua</b></span></footer>
+      <footer class="dossier-foot"><span>HAAVK ARCHIVE ENGINE · ACCESS LOGGED</span><span>SKYNET AI × ARCHIVE ENGINE · BY <b>WangGuangHua</b></span></footer>
     </section>
   </div>
 
@@ -342,10 +342,10 @@
       <div class="about-top"><span class="about-mark"><img data-mark src="assets/haavk-mark.svg" alt="HAAVK 标志"></span><span class="mono-tag">ABOUT / BUILD 32-Ω</span></div>
       <span class="eyebrow">HAAVK CORPORATION · INTERNAL TERMINAL</span>
       <h2 id="aboutTitle">HAAVK AI<br>终端系统</h2>
-      <p>一个把《三角洲行动》中的哈夫科公司与「天网」卫星系统，重新演绎成可交互界面的非官方同人企划。黑白、圆角、噪点、故障——以及一点点权力幻觉。</p>
+      <p>一个把《三角洲行动》中的哈夫科公司与「天网」卫星系统搬进浏览器的互动终端。黑白、圆角、噪点、故障——以及一点点权力幻觉。</p>
       <div class="about-credit"><small>程序设计 / 开发</small><b>WangGuangHua</b><span>LEAD ENGINEER · INTERFACE &amp; AI SYSTEM</span></div>
       <div class="about-facts"><div><small>系统命令</small><b>32</b></div><div><small>官方关联</small><b>无</b></div><div><small>版本</small><b>2035.12</b></div></div>
-      <p class="about-fine">非官方粉丝作品，与《三角洲行动》及其权利方无关联。终端中的卫星操控、全球监控、人物档案与公司数据全部为虚构演出，不对接任何现实监控能力。人物档案由 AI 即兴生成，不对应真实个人信息。</p>
+      <p class="about-fine">非官方粉丝作品，与《三角洲行动》及其权利方无关联。界面与档案均按世界观内文本呈现。</p>
     </section>
   </div>
 
