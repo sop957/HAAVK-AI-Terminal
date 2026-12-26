@@ -369,11 +369,11 @@
     const old = $('.fx-burst');
     if (old) old.remove();
     const el = document.createElement('div');
-    el.className = 'fx-burst' + (opts.inverse ? ' is-inverse' : '');
+    el.className = 'fx-burst' + (opts.inverse ? ' is-inverse' : '') + (opts.blue ? ' is-fleet' : '');
     el.setAttribute('aria-hidden', 'true');
     el.innerHTML = '<div class="fx-frame"></div><div class="fx-inner"><span class="fx-kick">' + esc(opts.kicker || 'HAAVK / ORBITAL COMMAND') + '</span><strong class="fx-title">' + esc(opts.title || 'SKYNET') + '</strong><span class="fx-sub">' + esc(opts.sub || 'ORBITAL COMMAND') + '</span></div>';
     document.body.appendChild(el);
-    setTimeout(() => { if (el.isConnected) el.remove(); }, 1980);
+    setTimeout(() => { if (el.isConnected) el.remove(); }, Number(opts.ms) || 1980);
   }
 
   function applyMark(src) {
@@ -2270,9 +2270,12 @@
     const originalSat = state.selectedSat;
     addAudit('全星', order.kind + ' · ' + oneLine(order.command, 44) + ' · 全星座开始执行');
     state.fleet = { active: true, index: 0, total: SATS.length, kind: order.kind, command: order.command };
+    updateUI();
+    hud.setProgress(0, 'QUEUE // 全星座链路同步');
+    fxBurst({ blue: true, ms: 2000, kicker: 'ALL-SATELLITE COMMAND / 全星座指挥', title: order.kind, sub: order.command + ' // ' + state.target.name });
+    await sleep(2000);
     let completed = 0, cmdRan = false, cmdId = null;
     try {
-      hud.setProgress(0, 'QUEUE // 全星座链路同步');
       for (let i = 0; i < SATS.length; i++) {
         const sat = SATS[i];
         state.fleet.index = i; state.selectedSat = i; state.mapPingAt = performance.now();
