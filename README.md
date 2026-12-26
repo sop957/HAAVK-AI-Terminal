@@ -3,7 +3,10 @@
 > 黑白圆角赛博朋克 ·《三角洲行动》非官方同人互动体验  
 > 程序设计与开发：**WangGuangHua**
 
-一个 HAAVK / 天网主题互动终端：32 条系统指令、可操控的天网星座态势图、天网AI 对话、人物档案调查，以及全套故障特效与启动动画。前端为纯静态文件；手机 / GitHub Pages 上的远程 AI 由随附的 Vercel Serverless 代理提供，本地 Windows 仍可用启动器直连。
+一个 HAAVK / 天网主题互动终端：32 条系统指令、可操控的天网星座态势图、天网AI 对话、人物档案调查，以及全套故障特效与启动动画。前端为纯静态文件；手机 / GitHub Pages 上的远程 AI 由 Vercel Serverless 代理提供，本地 Windows 仍可用启动器直连。
+
+> **当前在线入口（手机直接打开）：** [https://sop957.github.io/HAAVK-AI-Terminal/](https://sop957.github.io/HAAVK-AI-Terminal/)  
+> **当前 Vercel AI 代理：** `https://haavk-ai-terminal-api.vercel.app/api`（浏览器来源白名单已设为 `https://sop957.github.io`）
 
 ![桌面端主界面](assets/preview-desktop.png)
 
@@ -227,7 +230,7 @@ assets/preview-*.png       README 用界面截图（不含密钥）
 |---|---|
 | 本地 AI 状态显示“直连受限 · 使用启动器” | 本地 `config.js` 的 `proxyBase` 为空且被浏览器 CORS 拦截。双击 `启动 HAAVK.bat`；或在 `config.js` 填写 Vercel 的 `proxyBase`（手机 / Pages 推荐）。 |
 | 手机 / Pages 显示“天网AI 就绪 · Vercel 链路”但对话失败 | 检查 Vercel 项目日志（Functions）、`GETAPI_KEY` 是否有效，以及 `https://<项目>.vercel.app/api/health` 是否返回 `ai_configured:true`。 |
-| 手机 / Pages 显示“Vercel API 不可达”或只显示“AI 链路未配置” | 检查 `config.js` 的 `proxyBase` 是否填了完整的 `https://<项目>.vercel.app/api`、Vercel 部署是否可访问；首次部署后刷新页面。代理地址错误时前端会自动退回离线引擎。 |
+| 手机 / Pages 显示“Vercel API 不可达”或只显示“AI 链路未配置” | 检查 `config.js` 的 `proxyBase` 是否填了完整的 `https://<项目>.vercel.app/api`、Vercel 部署是否可访问；首次部署后刷新页面。代理地址错误时前端会自动退回离线引擎。若手机所在网络本身无法打开 `*.vercel.app`（部分网络会 DNS 污染/重置），请给 Vercel 项目绑定一个可访问的自有域名，把 `proxyBase` 改为 `https://你的域名/api`；`HAAVK_ALLOWED_ORIGINS` 仍保留 GitHub Pages 的 Origin。 |
 | Vercel 返回 403 / “代理访问被拒绝” | 检查 Vercel 环境变量 `HAAVK_ALLOWED_ORIGINS` 是否包含你的 `https://<用户名>.github.io`（不要带路径）和 `HAAVK_CLIENT_TOKEN` 是否与前端 `proxyToken` 一致。改完变量后需要 Redeploy。 |
 | Vercel 健康检查显示 `ai_configured:false` | 在 Vercel Project Settings → Environment Variables 添加 `GETAPI_KEY`，保存后重新部署。 |
 | 启动器窗口提示“安全警告” | 这是 `--disable-web-security` 的预期提示；该窗口为专用本地窗口，不要用它浏览其他网站。 |
