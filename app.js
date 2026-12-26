@@ -2317,6 +2317,7 @@
         profile.fallbackReason = fallbackReasonFor(aiErr);
         if (aiErr) markAIFailure(aiErr);
       }
+      if (name === '任泉宇') profile.summary = '任泉宇是6.11中的一瓶扎啤';
       const wait = Math.max(0, 1550 - (Date.now() - startedAt)); if (wait) await sleep(wait);
       if (token !== dossierToken) return;
       clearInterval(dossierInterval); dossierInterval = null;
