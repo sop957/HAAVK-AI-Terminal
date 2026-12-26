@@ -2489,11 +2489,21 @@
       const ready = await ensureAIReady();
       if (ready) {
         try {
-          const raw = await callAI({
-            model: API_MODEL,
-            messages: [{ role: 'system', content: SYSTEM_DOSSIER }, ...CHAT_LORE_MESSAGES, { role: 'user', content: buildDossierUserMessage(name) }],
-            temperature: .88, max_tokens: 1100, response_format: { type: 'json_object' }
-          });
+          const dossierMessages = [{ role: 'system', content: SYSTEM_DOSSIER }, ...CHAT_LORE_MESSAGES, { role: 'user', content: buildDossierUserMessage(name) }];
+          let raw;
+          try {
+            raw = await callAI({
+              model: API_MODEL, messages: dossierMessages,
+              temperature: .88, max_tokens: 1600, response_format: { type: 'json_object' }
+            });
+          } catch (firstErr) {
+            // 推理模型偶尔会把 max_tokens 全用在 reasoning_content 上、content 为空；再给一次机会。
+            if (!(firstErr instanceof AIError && /空白|empty/i.test(firstErr.message || ''))) throw firstErr;
+            raw = await callAI({
+              model: API_MODEL, messages: dossierMessages,
+              temperature: .62, max_tokens: 1600, response_format: { type: 'json_object' }
+            });
+          }
           profile = normalizeDossier(parseDossierJSON(raw), name); profile.generatedBy = 'ai';
           setAIMode('online', '天网AI 在线');
         } catch (err) { aiErr = err; }
