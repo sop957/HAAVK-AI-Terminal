@@ -2198,17 +2198,23 @@
     return '操作员，天网在线。当前态势：目标 **' + target.name + '** · 协议 ' + PROTOCOLS[state.protocol].label + ' · G.T.I. 通信 ' + gti + '% · 选中卫星 ' + sat.id + ' ' + sat.name + '。\n\n可以输入 **压制**、**凝视**、**断链**、**曼德尔** 或 **帮助**；也可以直接对我说 **调查 林夏**，我会把档案补全。';
   }
 
-  const TASK_INTENT_RE = /(?:调查|查清|查一下|查一查|查查|查下|查询|检索|搜索|扫描|分析|评估|排查|核查|检查|生成|撰写|起草|编制|制定|规划|模拟|推演|追踪|定位|监控|监听|压制|断链|凝视|执行|处理|重启|接入|锁定|变轨|调取|整理|汇总|列出|寻找|找出|测算|计算|构建|设计|部署|收集|比对|筛选|统计|梳理|搭建|编写|制作|清点|盘点|总结|草拟|出具)/;
-  const TASK_INTENT_EN_RE = /\b(?:analy[sz]e|scan|search|investigate|generate|plan|execute|deploy|evaluate|check|trace|monitor|compile|summarize|assess|draft)\b/i;
-  const TASK_REQUEST_RE = new RegExp('^\\s*(?:(?:请|麻烦|帮我|给我|替我|帮忙|立刻|马上|现在|能不能|能否|可以|可不可以|能)\\s*)*(?:你)?\\s*' + TASK_INTENT_RE.source);
-  const TASK_BA_RE = new RegExp('^\\s*(?:(?:请|麻烦|帮我|给我|替我|帮忙|立刻|马上|现在|能不能|能否|可以|可不可以|能)\\s*)*(?:把|将).{0,16}' + TASK_INTENT_RE.source);
-  const TASK_POLITE_RE = new RegExp('(?:请|麻烦|帮我|给我|替我|帮忙|能不能|能否|可以|可不可以).{0,16}' + TASK_INTENT_RE.source);
+  const TASK_INTENT_RE = /(?:调查|查清|查一下|查一查|查查|查下|查询|查找|查看|检索|搜索|扫描|分析|评估|排查|核查|检查|审查|审计|研究|对比|比较|验证|测试|测算|计算|统计|判断|生成|撰写|起草|草拟|编制|制定|规划|策划|模拟|推演|追踪|定位|监控|监听|观察|记录|压制|断链|凝视|执行|处理|解决|重启|接入|断开|锁定|变轨|调取|调档|整理|汇总|归纳|列出|列举|寻找|找出|筛选|分类|收集|比对|梳理|搭建|构建|创建|新建|建立|开发|实现|完成|编写|制作|清点|盘点|总结|出具|设计|部署|安装|配置|设置|升级|更新|优化|改进|调整|修改|更改|改动|修复|重写|补全|补充|添加|增加|删除|移除|清空|清除|清理|重置|恢复|发送|发布|导入|导出|保存|下载|上传|分享|转发|复制|备份|翻译|转换|排版|绘制|解释|说明|理解|介绍|讲解|推荐|安排|准备|命名|取名|起名|设为|改成|换成|变成|改为|当作|称为|记住|告诉|汇报)/;
+  const TASK_INTENT_EN_RE = /\b(?:analy[sz]e|scan|search|investigate|generate|plan|execute|deploy|evaluate|check|trace|monitor|compile|summarize|assess|draft|write|make|create|build|fix|translate)\b/i;
+  const TASK_REQUEST_PREFIX = '(?:请(?!问)|麻烦(?:你)?|帮我|给我|替我|帮忙|立刻|马上|现在|先|来|你|您|能不能|能否|可以|可不可以|能)';
+  const TASK_REQUEST_RE = new RegExp('^\\s*(?:' + TASK_REQUEST_PREFIX + '\\s*){0,12}(?:你)?\\s*' + TASK_INTENT_RE.source);
+  const TASK_BA_RE = new RegExp('^\\s*(?:' + TASK_REQUEST_PREFIX + '\\s*){0,12}(?:把|将).{0,16}' + TASK_INTENT_RE.source);
+  const TASK_POLITE_RE = new RegExp('(?:请(?!问)|麻烦|帮我|给我|替我|帮忙|能不能|能否|可以|可不可以).{0,16}' + TASK_INTENT_RE.source);
+  const TASK_WEAK_VERB = '做|写|改|修|建|画|算|查|找|看|读|加|删|买|订|讲|说|聊';
+  const TASK_WEAK_POLITE_RE = new RegExp('(?:帮我|帮忙|麻烦(?:你)?|请(?!问)|给我|替我|请你?).{0,24}(?:' + TASK_WEAK_VERB + ')');
+  const TASK_WEAK_START_VERBS = '做|写|改|修|建|画|算|查|找|读|加|删|买|订';
+  const TASK_WEAK_START_RE = new RegExp('^\\s*(?:(?:你|您)\\s*)?(?:(?:能不能|能否|可以|可不可以|能)\\s*)?(?:(?:帮我|帮忙|给我|替我)\\s*)?(?:(?:' + TASK_WEAK_START_VERBS + ')(?!得|的|着|过|了)|讲讲|说说|聊聊|看看)');
+  const TASK_BA_WEAK_RE = new RegExp('^\\s*(?:把|将).{0,24}(?:' + TASK_WEAK_VERB + ')');
   const TASK_QUESTION_RE = /[?？]\s*$|(?:为什么|为何|怎么|如何|是什么|是谁|哪个|哪些|哪里|是否|能不能|可不可以|吗[\s？?。！!]*$)/;
   function isTaskPrompt(text) {
     const t = String(text || '').trim();
     if (!t) return false;
-    if (extractDossierSubject(t) || TASK_REQUEST_RE.test(t) || TASK_BA_RE.test(t) || TASK_POLITE_RE.test(t)) return true;
-    if (/(?:请|麻烦|帮我|给我|替我|帮忙|能不能|能否|可以|可不可以).{0,10}(?:方案|报告|计划|建议|结论|清单|名单|草案|安排|评估|摘要)/.test(t)) return true;
+    if (extractDossierSubject(t) || TASK_REQUEST_RE.test(t) || TASK_BA_RE.test(t) || TASK_POLITE_RE.test(t) || TASK_WEAK_POLITE_RE.test(t) || TASK_WEAK_START_RE.test(t) || TASK_BA_WEAK_RE.test(t)) return true;
+    if (/(?:请(?!问)|麻烦|帮我|给我|替我|帮忙|能不能|能否|可以|可不可以).{0,16}(?:方案|报告|计划|建议|结论|清单|名单|草案|安排|评估|摘要|档案|资料|简介|小传|表格|代码|脚本|文案|文章|邮件)/.test(t)) return true;
     if (TASK_QUESTION_RE.test(t)) return false;
     return TASK_INTENT_RE.test(t) || TASK_INTENT_EN_RE.test(t);
   }
