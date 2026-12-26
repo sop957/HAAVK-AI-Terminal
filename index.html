@@ -202,6 +202,7 @@
             <div class="meter" data-meter="spectrum"><div class="meter-label"><span>频谱压制</span><b>待命</b></div><div class="meter-track"><i></i></div></div>
             <div class="meter" data-meter="relink"><div class="meter-label"><span>Relink 耦合</span><b>61.8%</b></div><div class="meter-track"><i></i></div></div>
           </div>
+          <div class="gti-fear-row" title="由通信完整度、频谱压制与在轨行动推演的 GTI 恐惧值"><span>GTI 恐惧值</span><b data-bind="gtiFear">20</b></div>
         </section>
 
         <section class="feed card" aria-labelledby="feedTitle">
@@ -236,6 +237,7 @@
             <header class="pane-head"><div><span class="eyebrow">PLANETARY VISIBILITY</span><h3 id="mapTitle">全球态势</h3></div><div class="map-readout"><span id="mapTargetCoords">35.60°N / 46.20°E</span><button class="mini-btn" id="focusTraceBtn" type="button" title="打开人物调查">调查</button><button class="mini-btn" id="mapSat" type="button" title="切换当前卫星">换星</button><button class="mini-btn" id="mapReset" type="button">归零目标</button></div></header>
             <div class="map-wrap" id="mapWrap">
               <canvas id="worldMap" aria-label="可点击目标的天网全球态势地图"></canvas>
+              <div class="map-fleet" id="mapFleetIndicator" role="status" aria-live="polite" hidden><span class="map-fleet-label"><i></i>ALL-SAT EXEC</span><strong id="mapFleetSat">HK-01 · 天枢</strong><span class="map-fleet-step" id="mapFleetStep">01 / 12</span></div>
               <div class="map-scan-label" aria-hidden="true">LIVE FEED // EQUIRECTANGULAR GRID</div>
               <div class="map-caption"><span class="dot dot-small"></span> <span id="mapLockState">TARGET LOCKED</span> <span class="sep">/</span> <b id="mapTargetName">零号大坝</b> <span class="map-sat-inline" data-bind="mapSat">HK-07 · 摇光</span> <span class="map-hint">点击地图可重设目标</span></div>
             </div>
