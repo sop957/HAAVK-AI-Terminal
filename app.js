@@ -2099,6 +2099,21 @@
     return '操作员，天网在线。当前态势：目标 **' + target.name + '** · 协议 ' + PROTOCOLS[state.protocol].label + ' · G.T.I. 通信 ' + gti + '% · 选中卫星 ' + sat.id + ' ' + sat.name + '。\n\n可以输入 **压制**、**凝视**、**断链**、**曼德尔** 或 **帮助**；也可以直接对我说 **调查 林夏**，我会把档案补全。';
   }
 
+  const TASK_INTENT_RE = /(?:调查|查清|查一下|查一查|查查|查下|查询|检索|搜索|扫描|分析|评估|排查|核查|检查|生成|撰写|起草|编制|制定|规划|模拟|推演|追踪|定位|监控|监听|压制|断链|凝视|执行|处理|重启|接入|锁定|变轨|调取|整理|汇总|列出|寻找|找出|测算|计算|构建|设计|部署|收集|比对|筛选|统计|梳理|搭建|编写|制作|清点|盘点|总结|草拟|出具)/;
+  const TASK_INTENT_EN_RE = /\b(?:analy[sz]e|scan|search|investigate|generate|plan|execute|deploy|evaluate|check|trace|monitor|compile|summarize|assess|draft)\b/i;
+  const TASK_REQUEST_RE = new RegExp('^\\s*(?:(?:请|麻烦|帮我|给我|替我|帮忙|立刻|马上|现在|能不能|能否|可以|可不可以|能)\\s*)*(?:你)?\\s*' + TASK_INTENT_RE.source);
+  const TASK_BA_RE = new RegExp('^\\s*(?:(?:请|麻烦|帮我|给我|替我|帮忙|立刻|马上|现在|能不能|能否|可以|可不可以|能)\\s*)*(?:把|将).{0,16}' + TASK_INTENT_RE.source);
+  const TASK_POLITE_RE = new RegExp('(?:请|麻烦|帮我|给我|替我|帮忙|能不能|能否|可以|可不可以).{0,16}' + TASK_INTENT_RE.source);
+  const TASK_QUESTION_RE = /[?？]\s*$|(?:为什么|为何|怎么|如何|是什么|是谁|哪个|哪些|哪里|是否|能不能|可不可以|吗[\s？?。！!]*$)/;
+  function isTaskPrompt(text) {
+    const t = String(text || '').trim();
+    if (!t) return false;
+    if (extractDossierSubject(t) || TASK_REQUEST_RE.test(t) || TASK_BA_RE.test(t) || TASK_POLITE_RE.test(t)) return true;
+    if (/(?:请|麻烦|帮我|给我|替我|帮忙|能不能|能否|可以|可不可以).{0,10}(?:方案|报告|计划|建议|结论|清单|名单|草案|安排|评估|摘要)/.test(t)) return true;
+    if (TASK_QUESTION_RE.test(t)) return false;
+    return TASK_INTENT_RE.test(t) || TASK_INTENT_EN_RE.test(t);
+  }
+
   async function sendChatMessage(rawText) {
     if (state.chatBusy) return;
     const text = String(rawText || '').trim();
@@ -2107,14 +2122,16 @@
     state.chatHistory.push({ role: 'user', content: text.slice(0, 2000) });
     renderChatMessage('user', text.slice(0, 2000), { meta: 'OPERATOR Ω-07' });
     setChatBusy(true);
-    const task = showTaskProgress(text);
+    const taskMode = isTaskPrompt(text);
+    const task = taskMode ? showTaskProgress(text) : null;
+    const typing = taskMode ? null : showChatTyping();
     let failed = null;
     try {
       const ready = await ensureAIReady();
       if (!ready) throw new AIError('NOT_READY', state.aiMode === 'blocked' ? (PROXY_MODE ? '天网AI 服务暂时不可达。' : '浏览器直连受限。') : 'AI 尚未就绪。');
       const messages = [{ role: 'system', content: buildChatSystemPrompt() }].concat(state.chatHistory.slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) })));
       const content = await callAI({ model: API_MODEL, messages, temperature: .78, max_tokens: 700 });
-      await task.complete(true);
+      if (task) await task.complete(true); else if (typing && typing.isConnected) typing.remove();
       state.chatHistory.push({ role: 'assistant', content: content.slice(0, 4000) });
       if (state.chatHistory.length > 30) state.chatHistory = state.chatHistory.slice(-24);
       if (state.aiMode !== 'online') setAIMode('online', '天网AI 在线'); else renderAIStatus();
@@ -2122,7 +2139,7 @@
       addAudit('天网AI', '对话推演完成 · ' + oneLine(text, 28));
     } catch (err) {
       failed = err;
-      await task.complete(false);
+      if (task) await task.complete(false); else if (typing && typing.isConnected) typing.remove();
       const fallback = localChatReply(text);
       state.chatHistory.push({ role: 'assistant', content: fallback });
       renderChatMessage('assistant', fallback, { meta: '本地叙事引擎', tag: 'LOCAL FALLBACK / 离线推演' });
@@ -2130,7 +2147,8 @@
       addAudit('离线推演', 'AI 不可达 · 已生成本地回复', { tone: 'warn' });
       showToast('AI 不可达：' + oneLine(friendlyAIError(err), 78) + ' 已使用离线推演。', 4800);
     } finally {
-      if (task.element && task.element.isConnected) task.cancel();
+      if (task) { if (task.element && task.element.isConnected) task.cancel(); }
+      else if (typing && typing.isConnected) typing.remove();
       setChatBusy(false); scrollChat();
       const inp = $('#chatInput'); if (inp && !IS_SMALL()) try { inp.focus({ preventScroll: true }); } catch (_) {}
     }
