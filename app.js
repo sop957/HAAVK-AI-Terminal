@@ -273,7 +273,7 @@
     dossierBusy: false, dossier: null, dossierName: '',
     booted: false, bootFinished: false, bootTimer: null,
     mapPingAt: 0, markUrl: 'assets/haavk-mark.svg', paletteFilter: '', paletteActive: 0,
-    offlineReplies: 0, fleet: null
+    offlineReplies: 0, fleet: null, gtiFearBoost: 0
   };
 
   const COMMANDS = [
@@ -833,9 +833,9 @@
       ctx.font = '9px "Cascadia Mono", Consolas, monospace';
       const label = oneLine(text, 22), padX = 7, h = opts.small ? 17 : 20, w = Math.min(this.w - 16, ctx.measureText(label).width + padX * 2 + (opts.dot ? 10 : 0));
       let lx = clamp(x, 8, Math.max(8, this.w - w - 8)), ly = clamp(y, 8, Math.max(8, this.h - h - 34));
-      ctx.fillStyle = 'rgba(5,5,5,.86)'; roundRectPath(ctx, lx, ly, w, h, 5); ctx.fill(); ctx.strokeStyle = opts.strong ? 'rgba(255,255,255,.38)' : 'rgba(255,255,255,.14)'; ctx.lineWidth = 1; ctx.stroke();
-      if (opts.dot) { ctx.beginPath(); ctx.arc(lx + 8, ly + h / 2, 2.2, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); }
-      ctx.fillStyle = opts.strong ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.7)'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = opts.blue ? 'rgba(4,15,24,.92)' : 'rgba(5,5,5,.86)'; roundRectPath(ctx, lx, ly, w, h, 5); ctx.fill(); ctx.strokeStyle = opts.blue ? 'rgba(76,201,255,.55)' : (opts.strong ? 'rgba(255,255,255,.38)' : 'rgba(255,255,255,.14)'); ctx.lineWidth = 1; ctx.stroke();
+      if (opts.dot) { ctx.beginPath(); ctx.arc(lx + 8, ly + h / 2, 2.2, 0, TAU); ctx.fillStyle = opts.blue ? '#8be4ff' : '#fff'; ctx.fill(); }
+      ctx.fillStyle = opts.blue ? '#bff0ff' : (opts.strong ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.7)'); ctx.textBaseline = 'middle';
       ctx.fillText(label, lx + padX + (opts.dot ? 8 : 0), ly + h / 2 + .5);
       ctx.restore();
       return { x: lx, y: ly, w, h };
@@ -883,11 +883,32 @@
       }
 
       // satellite points
+      const fleetOn = !!(state.fleet && state.fleet.active);
+      const fleetIndex = fleetOn ? state.fleet.index : -1;
       for (let i = 0; i < SATS.length; i++) {
         const sp = satMapPosition(i, t), p = this.project(sp.lon, sp.lat);
-        const selected = i === state.selectedSat;
-        if (!selected) {
-          ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.34)'; ctx.fill();
+        const isFleetFocus = fleetOn && i === fleetIndex;
+        const selected = i === state.selectedSat && !fleetOn;
+        if (!isFleetFocus && !selected) {
+          if (fleetOn) {
+            ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, TAU); ctx.fillStyle = 'rgba(76,201,255,.72)'; ctx.fill();
+            ctx.beginPath(); ctx.arc(p.x, p.y, 6.5, 0, TAU); ctx.strokeStyle = 'rgba(76,201,255,.2)'; ctx.lineWidth = 1; ctx.stroke();
+            ctx.save(); ctx.setLineDash([2, 6]); ctx.lineDashOffset = -t * .025; ctx.strokeStyle = 'rgba(76,201,255,.18)'; ctx.lineWidth = .8;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tp.x, tp.y); ctx.stroke(); ctx.restore();
+          } else {
+            ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.34)'; ctx.fill();
+          }
+          continue;
+        }
+        if (fleetOn) {
+          const pulseR = 12 + 5 * (.5 + .5 * Math.sin(t * .007 + i));
+          ctx.save(); ctx.shadowColor = 'rgba(76,201,255,.9)'; ctx.shadowBlur = 22;
+          ctx.beginPath(); ctx.arc(p.x, p.y, pulseR, 0, TAU); ctx.strokeStyle = 'rgba(76,201,255,.68)'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, TAU); ctx.fillStyle = 'rgba(76,201,255,.28)'; ctx.fill(); ctx.strokeStyle = 'rgba(159,236,255,.95)'; ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, TAU); ctx.fillStyle = '#d6f7ff'; ctx.fill(); ctx.restore();
+          this.drawLabel(SATS[i].id, p.x + 11, p.y - 27, { dot: false, small: true, blue: true });
+          ctx.save(); ctx.setLineDash([4, 5]); ctx.lineDashOffset = -t * .05; ctx.strokeStyle = 'rgba(76,201,255,.8)'; ctx.lineWidth = 1.5; ctx.shadowColor = 'rgba(76,201,255,.8)'; ctx.shadowBlur = 12;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tp.x, tp.y); ctx.stroke(); ctx.restore();
           continue;
         }
         const pulse = 1 + .25 * Math.sin(t * .004);
@@ -910,6 +931,22 @@
         const cg = ctx.createConicGradient(t * .00055, tp.x, tp.y);
         cg.addColorStop(0, 'rgba(255,255,255,' + (activeAny ? .15 : .07) + ')'); cg.addColorStop(.12, 'rgba(255,255,255,.03)'); cg.addColorStop(.3, 'rgba(255,255,255,0)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = cg; ctx.fillRect(tp.x - R, tp.y - R, R * 2, R * 2); ctx.restore();
+      }
+
+      // all-satellite targeting pulse
+      if (fleetOn) {
+        for (let k = 0; k < 4; k++) {
+          const phase = ((t * .00042) + k / 4) % 1, ringR = 18 + phase * Math.min(this.mw * .28, 140);
+          ctx.beginPath(); ctx.arc(tp.x, tp.y, ringR, 0, TAU);
+          ctx.strokeStyle = 'rgba(76,201,255,' + ((1 - phase) * .5).toFixed(3) + ')'; ctx.lineWidth = 1.3; ctx.stroke();
+        }
+        ctx.save(); ctx.translate(tp.x, tp.y); ctx.rotate(t * .00045);
+        ctx.strokeStyle = 'rgba(76,201,255,.82)'; ctx.lineWidth = 1.3; ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * .02;
+        ctx.beginPath(); ctx.arc(0, 0, Math.min(this.mw * .115, 58), 0, TAU); ctx.stroke(); ctx.restore();
+        const scanY = this.my + ((t * .07) % this.mh);
+        const sg = ctx.createLinearGradient(this.mx, 0, this.mx + this.mw, 0);
+        sg.addColorStop(0, 'rgba(76,201,255,0)'); sg.addColorStop(.5, 'rgba(118,223,255,.3)'); sg.addColorStop(1, 'rgba(76,201,255,0)');
+        ctx.save(); ctx.strokeStyle = sg; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(this.mx, scanY); ctx.lineTo(this.mx + this.mw, scanY); ctx.stroke(); ctx.restore();
       }
 
       // radar ghost blips
@@ -1006,10 +1043,11 @@
   }
   function getRelink() { return Number(clamp(61.8 + (state.active.relink ? 9.3 : 0) + (state.active.relay ? 6.2 : 0) + (state.active.jam ? 5.1 : 0) + (state.protocol === 2 ? 3.2 : 0), 0, 98.7).toFixed(1)); }
   function getSpectrum() { if (state.active.jam || state.protocol === 2) return 88; if (state.active.listen || state.protocol === 1) return 34; return 5; }
+  const GTI_FEAR_MAX = 200;
   function getGtiFear() {
     const ops = Object.keys(state.active).filter((k) => state.active[k]).length;
-    const raw = (100 - getGti()) * .72 + getSpectrum() * .22 + ops * 2.2 + (state.active.alert ? 8 : 0);
-    return Math.round(clamp(raw, 0, 100));
+    const raw = (100 - getGti()) * .72 + getSpectrum() * .22 + ops * 2.2 + (state.active.alert ? 8 : 0) + (state.gtiFearBoost || 0);
+    return Math.round(clamp(raw, 0, GTI_FEAR_MAX));
   }
 
   function setMeter(name, value, display, low) {
@@ -1475,7 +1513,7 @@
   }
 
   function cmdRestore() {
-    clearOperations(true); state.protocol = 0; state.mapPingAt = performance.now(); updateUI();
+    clearOperations(true); state.protocol = 0; state.gtiFearBoost = 0; state.mapPingAt = performance.now(); updateUI();
     appendOut(
       resultHead('FULL SYSTEM RESTORE', '天网已恢复常态', 'PROTOCOL WHITE') +
       '<p class="result-sub">所有主动协议已解除：压制波束关闭、劫持信源撤销、幽灵航迹清除、区域链路重新开放。星座回到常规监视姿态。</p>' +
@@ -1987,6 +2025,7 @@
       protocol: PROTOCOLS[state.protocol].label,
       gti_comms_percent: getGti(),
       gti_fear_index: getGtiFear(),
+      gti_fear_max: GTI_FEAR_MAX,
       spectrum_suppression_index: getSpectrum(),
       relink_coupling_percent: getRelink(),
       selected_satellite: sat.id + ' / ' + sat.name + ' / ' + sat.role + ' / ' + Math.round(sat.alt) + ' km',
@@ -2283,6 +2322,8 @@
         hud.setProgress(Math.round(i / SATS.length * 100), 'SAT ' + pad2(i + 1) + '/' + SATS.length + ' // ' + sat.id + ' ' + sat.name + ' 执行中');
         await sleep(1000);
         completed++;
+        state.gtiFearBoost = (state.gtiFearBoost || 0) + 2;
+        updateUI();
       }
       state.fleet = null; state.selectedSat = originalSat; state.mapPingAt = performance.now(); updateUI();
       const firstToken = order.command.split(/\s+/)[0];
