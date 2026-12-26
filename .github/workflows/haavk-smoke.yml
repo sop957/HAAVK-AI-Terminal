@@ -1,0 +1,40 @@
+name: HAAVK Vercel smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify Pages to Vercel to GetAPI
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error, json, re
+          def call(url, headers=None, data=None, method=None):
+              h={'User-Agent':'HAAVK-CI'}; h.update(headers or {})
+              req=urllib.request.Request(url,data=data,headers=h,method=method or ('POST' if data is not None else 'GET'))
+              try:
+                  with urllib.request.urlopen(req,timeout=75) as r: return r.status, dict(r.headers), r.read().decode()
+              except urllib.error.HTTPError as e:
+                  return e.code, dict(e.headers), e.read().decode()
+          s,_,cfg=call('https://sop957.github.io/HAAVK-AI-Terminal/config.js?ts=ci')
+          assert s==200, s
+          base=re.search(r'proxyBase:\s*"([^"]+)"',cfg).group(1).rstrip('/')
+          token=re.search(r'proxyToken:\s*"([^"]*)"',cfg).group(1)
+          origin='https://sop957.github.io'
+          headers={'Origin':origin,'X-HAAVK-Client':token}
+          s,h,b=call(base+'/health',headers)
+          print('HEALTH',s,h.get('Access-Control-Allow-Origin'),b[:220])
+          assert s==200 and json.loads(b).get('ai_configured') is True
+          s,h,b=call(base+'/chat',dict(headers, **{'Content-Type':'application/json'}),json.dumps({'messages':[{'role':'system','content':'你是HAAVK天网AI。请极简回答。'},{'role':'user','content':'确认链路正常，只回复：链路正常。'}],'temperature':0.1,'max_tokens':60}).encode())
+          print('CHAT',s,h.get('Access-Control-Allow-Origin'),b[:500])
+          assert s==200, s
+          j=json.loads(b); print('REPLY',j['choices'][0]['message']['content'][:200])
+          print('VERCEL_PROXY_OK')
+          PY
