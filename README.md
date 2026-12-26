@@ -6,7 +6,7 @@
 一个 HAAVK / 天网主题互动终端：32 条系统指令、可操控的天网星座态势图、天网AI 对话、人物档案调查，以及全套故障特效与启动动画。前端为纯静态文件；手机 / GitHub Pages 上的远程 AI 由 Vercel Serverless 代理提供，本地 Windows 仍可用启动器直连。
 
 > **当前在线入口（手机直接打开）：** [https://sop957.github.io/HAAVK-AI-Terminal/](https://sop957.github.io/HAAVK-AI-Terminal/)  
-> **当前 Vercel AI 代理：** `https://haavk-ai-terminal-api.vercel.app/api`（浏览器来源白名单已设为 `https://sop957.github.io`）
+> **当前 Vercel AI 代理：** `https://api.scffz.qzz.io/api`（浏览器来源白名单已设为 `https://sop957.github.io`）
 
 ![桌面端主界面](assets/preview-desktop.png)
 
