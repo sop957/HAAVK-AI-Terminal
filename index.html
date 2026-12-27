@@ -189,7 +189,7 @@
           <header class="card-head"><div><span class="eyebrow">ORBITAL OVERVIEW</span><h3 id="orbitTitle">轨道态势</h3></div><span class="status-pill"><span class="dot dot-small"></span> LIVE</span></header>
           <div class="orbit-stage" id="orbitStage" title="点击切换一颗在轨卫星">
             <canvas id="orbitCanvas" aria-label="天网轨道球体动画"></canvas>
-            <div class="orbit-overlay top"><span>SKYNET MESH</span><span>24 / 24</span></div>
+            <div class="orbit-overlay top"><span>SKYNET MESH</span><span data-bind="orbitOnline">24/24</span></div>
             <div class="orbit-overlay bottom"><span class="orbit-pulse"></span><span id="orbitStatus">NOMINAL</span></div>
           </div>
           <div class="orbit-footer"><span class="selected-sat"><i></i><b id="orbitSelected">HK-07 · 摇光</b></span><span class="orbit-alt" id="orbitAlt">ALT 548 KM</span></div>
