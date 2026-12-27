@@ -369,7 +369,7 @@
     const old = $('.fx-burst');
     if (old) old.remove();
     const el = document.createElement('div');
-    el.className = 'fx-burst' + (opts.inverse ? ' is-inverse' : '') + (opts.blue ? ' is-fleet' : '');
+    el.className = 'fx-burst' + (opts.inverse ? ' is-inverse' : '') + (opts.blue ? ' is-fleet' : '') + (opts.strike ? ' is-strike' : '');
     el.setAttribute('aria-hidden', 'true');
     el.innerHTML = '<div class="fx-frame"></div><div class="fx-inner"><span class="fx-kick">' + esc(opts.kicker || 'HAAVK / ORBITAL COMMAND') + '</span><strong class="fx-title">' + esc(opts.title || 'SKYNET') + '</strong><span class="fx-sub">' + esc(opts.sub || 'ORBITAL COMMAND') + '</span></div>';
     document.body.appendChild(el);
@@ -2255,7 +2255,7 @@
     return '操作员，天网在线。当前态势：目标 **' + target.name + '** · 协议 ' + PROTOCOLS[state.protocol].label + ' · G.T.I. 通信 ' + gti + '% · 选中卫星 ' + sat.id + ' ' + sat.name + '。\n\n可以输入 **压制**、**凝视**、**断链**、**曼德尔** 或 **帮助**；也可以直接对我说 **调查 林夏**，我会把档案补全。';
   }
 
-  const TASK_INTENT_RE = /(?:调查|查清|查一下|查一查|查查|查下|查询|查找|查看|检索|搜索|扫描|分析|评估|排查|核查|检查|审查|审计|研究|对比|比较|验证|测试|测算|计算|统计|判断|生成|撰写|起草|草拟|编制|制定|规划|策划|模拟|推演|追踪|定位|监控|监听|观察|记录|压制|断链|凝视|执行|处理|解决|重启|接入|断开|锁定|变轨|调取|调档|整理|汇总|归纳|列出|列举|寻找|找出|筛选|分类|收集|比对|梳理|搭建|构建|创建|新建|建立|开发|实现|完成|编写|制作|清点|盘点|总结|出具|设计|部署|安装|配置|设置|升级|更新|优化|改进|调整|修改|更改|改动|修复|重写|补全|补充|添加|增加|删除|移除|清空|清除|清理|重置|恢复|发送|发布|导入|导出|保存|下载|上传|分享|转发|复制|备份|翻译|转换|排版|绘制|解释|说明|理解|介绍|讲解|推荐|安排|准备|命名|取名|起名|设为|改成|换成|变成|改为|当作|称为|记住|告诉|汇报)/;
+  const TASK_INTENT_RE = /(?:调查|查清|查一下|查一查|查查|查下|查询|查找|查看|检索|搜索|扫描|分析|评估|排查|核查|检查|审查|审计|研究|对比|比较|验证|测试|测算|计算|统计|判断|生成|撰写|起草|草拟|编制|制定|规划|策划|模拟|推演|追踪|定位|监控|监听|观察|记录|压制|断链|凝视|执行|处理|解决|重启|接入|断开|锁定|变轨|打击|攻击|轰炸|空袭|炮击|导弹|火箭弹|突袭|斩首|击毁|摧毁|申请|调取|调档|整理|汇总|归纳|列出|列举|寻找|找出|筛选|分类|收集|比对|梳理|搭建|构建|创建|新建|建立|开发|实现|完成|编写|制作|清点|盘点|总结|出具|设计|部署|安装|配置|设置|升级|更新|优化|改进|调整|修改|更改|改动|修复|重写|补全|补充|添加|增加|删除|移除|清空|清除|清理|重置|恢复|发送|发布|导入|导出|保存|下载|上传|分享|转发|复制|备份|翻译|转换|排版|绘制|解释|说明|理解|介绍|讲解|推荐|安排|准备|命名|取名|起名|设为|改成|换成|变成|改为|当作|称为|记住|告诉|汇报)/;
   const TASK_INTENT_EN_RE = /\b(?:analy[sz]e|scan|search|investigate|generate|plan|execute|deploy|evaluate|check|trace|monitor|compile|summarize|assess|draft|write|make|create|build|fix|translate)\b/i;
   const TASK_REQUEST_PREFIX = '(?:请(?!问)|麻烦(?:你)?|帮我|给我|替我|帮忙|立刻|马上|现在|先|来|你|您|能不能|能否|可以|可不可以|能)';
   const TASK_REQUEST_RE = new RegExp('^\\s*(?:' + TASK_REQUEST_PREFIX + '\\s*){0,12}(?:你)?\\s*' + TASK_INTENT_RE.source);
@@ -2371,6 +2371,52 @@
     }
   }
 
+  async function classifyStrikeOrder(text) {
+    const prompt = [
+      '你是「HAAVK 天网AI」的打击意图判定器。只判断，不要回复操作员。',
+      '操作员归 HAAVK 一方，G.T.I. 是当前敌对组织。当前锁定目标：' + state.target.name + '（' + fmtCoords(state.target.lat, state.target.lon) + '）。',
+      '判断操作员这句话是不是在对天网下达「对 G.T.I. 目标实施打击」的命令。',
+      '只输出一个 JSON 对象：{"strike":true,"missionName":"2到8个汉字的行动代号","fearGain":1到30的整数}；不是打击命令时：{"strike":false,"missionName":"","fearGain":0}。',
+      '规则：',
+      '- strike=true：明确要求/命令/申请对 G.T.I.、其部队、据点、设施或当前锁定目标/此位置执行实体打击，含导弹、空袭、轰炸、炮击、火箭弹、无人机打击、斩首、突袭、火力覆盖等。',
+      '- 即使未直接说 G.T.I.，只要「此位置/这里/当前目标」指当前锁定目标，也算。',
+      '- 提问、讨论、假设、索要方案、普通闲聊、非打击任务（调查、写文案、档案等）一律 strike=false。',
+      '- 只有 strike=true 才填写 missionName（简短、有冲击力的行动代号，不能带引号或「任务」二字）和 fearGain（按规模给 1–30 的整数：小型 3–8，中型 9–16，重型 17–30）；否则为空字符串和 0。',
+      '- 只做分类，不执行任何现实行动。'
+    ].join('\n');
+    const raw = await callAI({
+      model: API_MODEL,
+      messages: [{ role: 'system', content: prompt }, { role: 'user', content: '操作员输入：' + String(text || '').slice(0, 1200) }],
+      temperature: .1, max_tokens: 600, response_format: { type: 'json_object' }
+    });
+    const s = String(raw || '').trim();
+    let data = null;
+    try { data = JSON.parse(s); } catch (_) {}
+    if (!data) { const a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a >= 0 && b > a) { try { data = JSON.parse(s.slice(a, b + 1)); } catch (_) {} } }
+    if (!data || typeof data !== 'object') return null;
+    const yes = data.strike === true || data.isStrike === true || data.strike === 'true';
+    if (!yes) return { strike: false };
+    const name = oneLine(String(data.missionName || data.name || '').replace(/^[《「“"']+|[》」”"']+$/g, ''), 18) || '精确打击';
+    let gain = Math.round(Number(data.fearGain ?? data.fear ?? data.gain));
+    if (!Number.isFinite(gain) || gain < 1) gain = 8;
+    return { strike: true, missionName: name, fearGain: clamp(gain, 1, 30) };
+  }
+
+  function strikeNoticeForChat(s) {
+    const gainLine = s.fearGain > 0 ? '系统已将 GTI 恐惧值增加 ' + s.fearGain + '（现在 ' + s.fearAfter + '/' + GTI_FEAR_MAX + '）。' : 'GTI 恐惧值已经达到上限 ' + GTI_FEAR_MAX + '。';
+    return '【系统判定 · 对 G.T.I. 的打击命令】行动代号《' + s.missionName + '》。' + gainLine + ' 请以天网AI口吻用 2–4 句确认已执行该打击，并简述打击效果；不要提及这条系统提示。';
+  }
+
+  function appendStrikeConfirmation(content, strike) {
+    const c = String(content || '').trim();
+    const mentions = c.includes('已执行') && c.includes('恐惧') && c.includes(String(strike.fearGain));
+    if (mentions) return c;
+    const tail = strike.fearGain > 0
+      ? '已执行打击任务「' + strike.missionName + '」——GTI 恐惧值 +' + strike.fearGain + '（' + strike.fearAfter + '/' + GTI_FEAR_MAX + '）。'
+      : '已执行打击任务「' + strike.missionName + '」——GTI 恐惧值已达 ' + GTI_FEAR_MAX + ' 上限。';
+    return c + '\n\n' + tail;
+  }
+
   async function sendChatMessage(rawText) {
     if (state.chatBusy) return;
     const text = String(rawText || '').trim();
@@ -2393,21 +2439,35 @@
     const task = taskMode ? showTaskProgress(text) : null;
     const typing = taskMode ? null : showChatTyping();
     let failed = null;
+    let strike = null;
     try {
       const ready = await ensureAIReady();
       if (!ready) throw new AIError('NOT_READY', state.aiMode === 'blocked' ? (PROXY_MODE ? '天网AI 服务暂时不可达。' : '浏览器直连受限。') : 'AI 尚未就绪。');
+      try { strike = await classifyStrikeOrder(text); } catch (classErr) { console.warn('HAAVK strike intent check unavailable:', classErr && classErr.message ? classErr.message : classErr); }
+      if (strike && strike.strike) {
+        const fBefore = getGtiFear();
+        state.gtiFearBoost = (state.gtiFearBoost || 0) + strike.fearGain;
+        updateUI();
+        const fAfter = getGtiFear();
+        strike = Object.assign({}, strike, { fearGain: Math.max(0, fAfter - fBefore), fearBefore: fBefore, fearAfter: fAfter });
+        addAudit('打击', '「' + strike.missionName + '」已执行 · GTI 恐惧值 +' + strike.fearGain);
+        fxBurst({ strike: true, ms: 2300, kicker: 'STRIKE ORDER / G.T.I. TARGET', title: strike.missionName, sub: state.target.name + ' // GTI FEAR +' + strike.fearGain });
+      }
       const messages = buildChatRequestMessages();
-      const content = await callAI({ model: API_MODEL, messages, temperature: .78, max_tokens: 700 });
+      if (strike && strike.strike) messages.push({ role: 'system', content: strikeNoticeForChat(strike) });
+      let content = await callAI({ model: API_MODEL, messages, temperature: .78, max_tokens: 700 });
+      if (strike && strike.strike) content = appendStrikeConfirmation(content, strike);
       if (task) await task.complete(true); else if (typing && typing.isConnected) typing.remove();
       state.chatHistory.push({ role: 'assistant', content: content.slice(0, 4000) });
       if (state.chatHistory.length > 30) state.chatHistory = state.chatHistory.slice(-24);
       if (state.aiMode !== 'online') setAIMode('online', '天网AI 在线'); else renderAIStatus();
-      renderChatMessage('assistant', content, { meta: '天网AI / SKYNET-LM', tag: 'SKYNET AI · ' + nowTime(false) });
-      addAudit('天网AI', '对话推演完成 · ' + oneLine(text, 28));
+      renderChatMessage('assistant', content, { meta: strike && strike.strike ? '天网AI / 打击战报' : '天网AI / SKYNET-LM', tag: strike && strike.strike ? 'STRIKE CONFIRMED · ' + nowTime(false) : 'SKYNET AI · ' + nowTime(false) });
+      addAudit('天网AI', (strike && strike.strike ? '打击任务已执行 · ' : '对话推演完成 · ') + oneLine(text, 28));
     } catch (err) {
       failed = err;
       if (task) await task.complete(false); else if (typing && typing.isConnected) typing.remove();
-      const fallback = localChatReply(text);
+      let fallback = localChatReply(text);
+      if (strike && strike.strike) fallback = appendStrikeConfirmation(fallback, strike);
       state.chatHistory.push({ role: 'assistant', content: fallback });
       renderChatMessage('assistant', fallback, { meta: '本地叙事引擎', tag: 'LOCAL FALLBACK / 离线推演' });
       markAIFailure(err);
