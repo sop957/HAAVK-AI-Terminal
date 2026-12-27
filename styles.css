@@ -524,6 +524,9 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line); border-bottom-color
 .sat-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 7px; width: 100%; flex: 0 0 auto; min-height: 38px; padding: 5px 8px; border: 1px solid transparent; border-radius: 11px; background: rgba(255, 255, 255, .022); text-align: left; color: var(--muted); transition: background .2s, color .2s, border-color .2s, transform .2s; }
 .sat-item:hover { background: rgba(255, 255, 255, .065); color: var(--ink); transform: translateX(2px); }
 .sat-item.is-selected { background: var(--ink); color: #070707; border-color: var(--ink); }
+.sat-item.is-offline { opacity: .38; filter: grayscale(1); border-style: dashed; }
+.sat-item.is-offline.is-selected { opacity: .55; }
+.sat-item.is-offline .sat-state { box-shadow: none; opacity: .3; }
 .sat-item .sat-index { font: 8px var(--mono); opacity: .48; }
 .sat-item .sat-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sat-item .sat-name small { display: block; margin-top: 1px; font: 8px var(--mono); font-weight: 400; letter-spacing: .025em; opacity: .68; white-space: nowrap; }
