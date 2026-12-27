@@ -212,7 +212,11 @@
     { id: 'HK-11', name: '天眼-2', role: '凝视', alt: 522, fuel: 90.2 },
     { id: 'HK-12', name: '补网-9', role: '快速补网', alt: 570, fuel: 97.1 }
   ];
-  SATS.forEach((s) => { s.status = 'NOMINAL'; s.baseAlt = s.alt; });
+  const SATELLITE_TOTAL = 24;
+  SATS.forEach((s) => { s.status = 'NOMINAL'; s.baseAlt = s.alt; s.online = true; });
+  function getOnlineSats() { return SATS.filter((s) => s.online !== false); }
+  function getOnlineCount() { return getOnlineSats().length + Math.max(0, SATELLITE_TOTAL - SATS.length); }
+  function getOnlineLabel() { return getOnlineCount() + '/' + SATELLITE_TOTAL; }
 
   const TARGETS = [
     { name: '零号大坝', lat: 35.60, lon: 46.20 },
@@ -884,8 +888,9 @@
 
       // satellite points
       const fleetOn = !!(state.fleet && state.fleet.active);
-      const fleetIndex = fleetOn ? state.fleet.index : -1;
+      const fleetIndex = fleetOn ? (state.fleet.queue ? state.fleet.queue[state.fleet.index] : state.fleet.index) : -1;
       for (let i = 0; i < SATS.length; i++) {
+        if (SATS[i].online === false) continue;
         const sp = satMapPosition(i, t), p = this.project(sp.lon, sp.lat);
         const isFleetFocus = fleetOn && i === fleetIndex;
         const selected = i === state.selectedSat && !fleetOn;
@@ -1070,9 +1075,9 @@
     const host = $('#aiSatList'); if (!host) return;
     const focused = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('sat-item') ? document.activeElement.dataset.satIndex : null;
     host.innerHTML = SATS.map((s, i) =>
-      '<button class="sat-item' + (i === state.selectedSat ? ' is-selected' : '') + '" type="button" data-sat-index="' + i + '" aria-pressed="' + (i === state.selectedSat) + '">' +
+      '<button class="sat-item' + (i === state.selectedSat ? ' is-selected' : '') + (s.online === false ? ' is-offline' : '') + '" type="button" data-sat-index="' + i + '" aria-pressed="' + (i === state.selectedSat) + '" title="' + (s.online === false ? '已坠落' : '在线') + '">' +
         '<span class="sat-index">' + pad2(i + 1) + '</span>' +
-        '<span class="sat-name">' + esc(s.name) + '<small>' + s.id + ' · ' + esc(s.role) + '</small></span>' +
+        '<span class="sat-name">' + esc(s.name) + '<small>' + s.id + ' · ' + (s.online === false ? '已坠落' : esc(s.role)) + '</small></span>' +
         '<span class="sat-state' + (s.status === 'BURN' ? ' is-busy' : '') + '"></span>' +
       '</button>'
     ).join('');
@@ -1083,25 +1088,26 @@
 
   function updateUI() {
     const sat = getSelectedSat(), protocol = PROTOCOLS[state.protocol] || PROTOCOLS[0];
-    $$('[data-bind="orbitOnline"]').forEach((el) => { el.textContent = '24/24'; });
+    $$('[data-bind="orbitOnline"]').forEach((el) => { el.textContent = getOnlineLabel(); });
     $$('[data-bind="sideComms"]').forEach((el) => { el.textContent = getGti() + '%'; });
     $$('[data-bind="sideProtocol"]').forEach((el) => { el.textContent = protocol.label; });
     $$('[data-bind="heroTarget"]').forEach((el) => { el.textContent = state.target.name; });
     $$('[data-bind="aiTarget"]').forEach((el) => { el.textContent = state.target.name; });
-    const os = $('#orbitSelected'); if (os) os.textContent = sat.id + ' · ' + sat.name;
+    const os = $('#orbitSelected'); if (os) os.textContent = sat.id + ' · ' + sat.name + (sat.online === false ? ' / 坠落' : '');
     const oa = $('#orbitAlt'); if (oa) oa.textContent = 'ALT ' + Math.round(sat.alt) + ' KM';
-    const ost = $('#orbitStatus'); if (ost) ost.textContent = sat.status === 'BURN' ? 'MANEUVERING' : 'NOMINAL';
+    const ost = $('#orbitStatus'); if (ost) ost.textContent = sat.online === false ? 'OFFLINE' : (sat.status === 'BURN' ? 'MANEUVERING' : 'NOMINAL');
     const mtc = $('#mapTargetCoords'); if (mtc) mtc.textContent = fmtCoords(state.target.lat, state.target.lon);
     const mtn = $('#mapTargetName'); if (mtn) mtn.textContent = state.target.name;
     const fleetOn = !!(state.fleet && state.fleet.active);
     const mls = $('#mapLockState'); if (mls) mls.textContent = fleetOn ? 'ALL-SAT EXEC' : (state.target.locked ? 'TARGET LOCKED' : 'TARGET SET');
-    const mapSatLabel = fleetOn ? (SATS[state.fleet.index] || sat) : sat;
+    const fleetPosIdx = fleetOn ? (state.fleet.queue ? state.fleet.queue[state.fleet.index] : state.fleet.index) : -1;
+    const mapSatLabel = fleetOn ? (SATS[fleetPosIdx] || sat) : sat;
     $$('[data-bind="mapSat"]').forEach((el) => { el.textContent = mapSatLabel.id + ' · ' + mapSatLabel.name; });
     const mfi = $('#mapFleetIndicator'), mw = $('#mapWrap');
     if (mfi) mfi.hidden = !fleetOn;
     if (mw) mw.classList.toggle('is-fleet', fleetOn);
     if (fleetOn) {
-      const fsn = SATS[state.fleet.index] || sat;
+      const fsn = SATS[fleetPosIdx] || sat;
       const mfs = $('#mapFleetSat'); if (mfs) mfs.textContent = fsn.id + ' · ' + fsn.name;
       const mfp = $('#mapFleetStep'); if (mfp) mfp.textContent = pad2(state.fleet.index + 1) + ' / ' + pad2(state.fleet.total);
     }
@@ -1244,7 +1250,13 @@
     if (opts.audit) addAudit('选中', SATS[index].id + ' · ' + SATS[index].name + ' / ' + SATS[index].role);
   }
 
-  function cycleSatellite() { selectSatellite(state.selectedSat + 1, { audit: true }); }
+  function cycleSatellite() {
+    for (let n = 1; n <= SATS.length; n++) {
+      const idx = (state.selectedSat + n) % SATS.length;
+      if (SATS[idx].online !== false) { selectSatellite(idx, { audit: true }); return; }
+    }
+    showToast('当前没有在线卫星。');
+  }
 
   function setTargetFromMap(picked) {
     setTarget(picked);
@@ -1266,12 +1278,12 @@
   }
 
   function cmdStarMap() {
-    const rowsArr = SATS.map((s, i) => '<tr class="' + (i === state.selectedSat ? 'is-selected' : '') + '"><td>' + pad2(i + 1) + '</td><td>' + s.id + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.role) + '</td><td>' + Math.round(s.alt) + ' km</td><td>' + (s.status === 'BURN' ? '机动中' : '在线') + '</td></tr>').join('');
+    const rowsArr = SATS.map((s, i) => '<tr class="' + (i === state.selectedSat ? 'is-selected' : '') + '"><td>' + pad2(i + 1) + '</td><td>' + s.id + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.role) + '</td><td>' + Math.round(s.alt) + ' km</td><td>' + (s.online === false ? '已坠落' : (s.status === 'BURN' ? '机动中' : '在线')) + '</td></tr>').join('');
     appendOut(
-      resultHead('ORBITAL ASSET LEDGER', '天网星座 · 在轨资产', '24 / 24 ONLINE') +
+      resultHead('ORBITAL ASSET LEDGER', '天网星座 · 在轨资产', getOnlineLabel().replace('/', ' / ') + ' ONLINE') +
       '<p class="result-sub">天网共编目 24 个轨道节点，以下显式列出 12 个高权限指挥节点。高亮行是当前选中的卫星，可在「天网AI」的轨道资产栏或地球仪中切换。</p>' +
       '<div class="data-table-wrap"><table class="data-table"><thead><tr><th>#</th><th>代号</th><th>名称</th><th>任务</th><th>高度</th><th>状态</th></tr></thead><tbody>' + rowsArr + '</tbody></table></div>' +
-      resultFoot('星座在线 24/24 · 可见 12', '参数示例：变轨 HK-08 +24')
+      resultFoot('星座在线 ' + getOnlineLabel() + ' · 可见 ' + SATS.length, '参数示例：变轨 HK-08 +24')
     );
     state.mapPingAt = performance.now();
   }
@@ -1284,6 +1296,7 @@
       const found = findSatByToken(tok); if (found) sat = found;
     }
     if (!sat) sat = getSelectedSat();
+    if (sat.online === false) { appendOut(errorBlock('卫星已坠落', sat.id + ' · ' + sat.name + ' 已不在网，无法执行变轨。')); return; }
     if (delta === null) delta = 12;
     if (!Number.isFinite(delta) || Math.abs(delta) < 1 || Math.abs(delta) > 200) {
       appendOut(errorBlock('变轨参数无效', '参数应为带符号的高度增量，例如：变轨 HK-08 +24 或 变轨 07 -10（±1–200 km）。')); flashPrompt(); return;
@@ -1520,7 +1533,7 @@
       kvGrid([
         kvBox('行动协议', '白昼', 'PROTOCOL WHITE'),
         kvBox('G.T.I. 通信', getGti() + ' <em>%</em>', '恢复中'),
-        kvBox('星座在线', '24 <em>/ 24</em>', 'NOMINAL'),
+        kvBox('星座在线', esc(getOnlineLabel()), 'NOMINAL'),
         kvBox('残余干涉', '0.00 <em>%</em>', 'CLEAN')
       ], 4) +
       chips(['GAZE OFF', 'LISTEN OFF', 'JAM OFF', 'HIJACK OFF', 'BLACKOUT OFF'], false) +
@@ -2029,7 +2042,8 @@
       spectrum_suppression_index: getSpectrum(),
       relink_coupling_percent: getRelink(),
       selected_satellite: sat.id + ' / ' + sat.name + ' / ' + sat.role + ' / ' + Math.round(sat.alt) + ' km',
-      satellites_online: '24/24',
+      satellites_online: getOnlineLabel(),
+      satellites_status: SATS.map((s) => s.id + ' ' + s.name + ' [' + (s.online === false ? '已坠落' : '在线') + ']').join('；'),
       active_operations: Object.keys(state.active).filter((k) => state.active[k]),
       weather_mode: WEATHERS[state.weather].label,
       note: '以上为 HAAVK 天网当前态势。'
@@ -2235,7 +2249,7 @@
       return 'G.T.I. 通信当前为 **' + gti + '%**。目标区域已锁定在「' + target.name + '」。\n\n输入 **断链** 可切断该区域 3/3 上行链路；输入 **恢复** 则让一切回到白昼协议。';
     }
     if (/卫星|轨道|星图|变轨|sat|orbit/.test(t)) {
-      return '当前选中卫星：**' + sat.id + ' ' + sat.name + '** · ' + sat.role + ' · 轨道高度 ' + Math.round(sat.alt) + ' km。天网共有 24 个在轨节点，全部在线。\n\n输入 **星图** 查看高权限节点，或输入 **变轨 ' + sat.id + ' +24** 让这颗星再高一点。';
+      return '当前选中卫星：**' + sat.id + ' ' + sat.name + '** · ' + sat.role + ' · 轨道高度 ' + Math.round(sat.alt) + ' km。天网编目 ' + SATELLITE_TOTAL + ' 个轨道节点，当前在线 ' + getOnlineLabel() + '。\n\n输入 **星图** 查看高权限节点，或输入 **变轨 ' + sat.id + ' +24** 让这颗星再高一点。';
     }
     if (/曼德尔|mandel|erais|粮食|能源/.test(t)) {
       return '曼德尔砖（ERAIS）是一台会预测的资源机器：粮食生产、能源缺口与极端天气都能被它算进同一张表。它也能作为可移动的服务器架构单元，部署到哪里，就接管附近的 HAAVK 硬件。\n\n输入 **曼德尔** 查看实时推演；输入 **能源** 或 **粮仓** 展开这张控制网。';
@@ -2250,12 +2264,12 @@
       return '当前行动协议：**' + PROTOCOLS[state.protocol].label + '**，G.T.I. 通信 ' + gti + '%。\n\n输入 **警报** 会拉响 OMEGA 警报并进入全域封锁；输入 **协议 封锁** 或 **协议 静默** 可切换全域姿态；**恢复** 永远可以带你回到白昼。';
     }
     if (/你好|在吗|hello|hi\b|天网在线|你是谁/.test(t)) {
-      return '操作员，天网在线。24/24 轨道节点就绪，当前目标 **' + target.name + '**，行动协议 **' + PROTOCOLS[state.protocol].label + '**。\n\n可以输入 **星图**、**凝视**、**压制** 或 **帮助**，也可以打开 **人物调查** 调取一份档案。';
+      return '操作员，天网在线。' + getOnlineLabel() + ' 轨道节点就绪，当前目标 **' + target.name + '**，行动协议 **' + PROTOCOLS[state.protocol].label + '**。\n\n可以输入 **星图**、**凝视**、**压制** 或 **帮助**，也可以打开 **人物调查** 调取一份档案。';
     }
     return '操作员，天网在线。当前态势：目标 **' + target.name + '** · 协议 ' + PROTOCOLS[state.protocol].label + ' · G.T.I. 通信 ' + gti + '% · 选中卫星 ' + sat.id + ' ' + sat.name + '。\n\n可以输入 **压制**、**凝视**、**断链**、**曼德尔** 或 **帮助**；也可以直接对我说 **调查 林夏**，我会把档案补全。';
   }
 
-  const TASK_INTENT_RE = /(?:调查|查清|查一下|查一查|查查|查下|查询|查找|查看|检索|搜索|扫描|分析|评估|排查|核查|检查|审查|审计|研究|对比|比较|验证|测试|测算|计算|统计|判断|生成|撰写|起草|草拟|编制|制定|规划|策划|模拟|推演|追踪|定位|监控|监听|观察|记录|压制|断链|凝视|执行|处理|解决|重启|接入|断开|锁定|变轨|打击|攻击|轰炸|空袭|炮击|导弹|火箭弹|突袭|斩首|击毁|摧毁|申请|调取|调档|整理|汇总|归纳|列出|列举|寻找|找出|筛选|分类|收集|比对|梳理|搭建|构建|创建|新建|建立|开发|实现|完成|编写|制作|清点|盘点|总结|出具|设计|部署|安装|配置|设置|升级|更新|优化|改进|调整|修改|更改|改动|修复|重写|补全|补充|添加|增加|删除|移除|清空|清除|清理|重置|恢复|发送|发布|导入|导出|保存|下载|上传|分享|转发|复制|备份|翻译|转换|排版|绘制|解释|说明|理解|介绍|讲解|推荐|安排|准备|命名|取名|起名|设为|改成|换成|变成|改为|当作|称为|记住|告诉|汇报)/;
+  const TASK_INTENT_RE = /(?:调查|查清|查一下|查一查|查查|查下|查询|查找|查看|检索|搜索|扫描|分析|评估|排查|核查|检查|审查|审计|研究|对比|比较|验证|测试|测算|计算|统计|判断|生成|撰写|起草|草拟|编制|制定|规划|策划|模拟|推演|追踪|定位|监控|监听|观察|记录|压制|断链|凝视|执行|处理|解决|重启|接入|断开|锁定|变轨|坠落|上线|下线|击落|失联|打击|攻击|轰炸|空袭|炮击|导弹|火箭弹|突袭|斩首|击毁|摧毁|申请|调取|调档|整理|汇总|归纳|列出|列举|寻找|找出|筛选|分类|收集|比对|梳理|搭建|构建|创建|新建|建立|开发|实现|完成|编写|制作|清点|盘点|总结|出具|设计|部署|安装|配置|设置|升级|更新|优化|改进|调整|修改|更改|改动|修复|重写|补全|补充|添加|增加|删除|移除|清空|清除|清理|重置|恢复|发送|发布|导入|导出|保存|下载|上传|分享|转发|复制|备份|翻译|转换|排版|绘制|解释|说明|理解|介绍|讲解|推荐|安排|准备|命名|取名|起名|设为|改成|换成|变成|改为|当作|称为|记住|告诉|汇报)/;
   const TASK_INTENT_EN_RE = /\b(?:analy[sz]e|scan|search|investigate|generate|plan|execute|deploy|evaluate|check|trace|monitor|compile|summarize|assess|draft|write|make|create|build|fix|translate)\b/i;
   const TASK_REQUEST_PREFIX = '(?:请(?!问)|麻烦(?:你)?|帮我|给我|替我|帮忙|立刻|马上|现在|先|来|你|您|能不能|能否|可以|可不可以|能)';
   const TASK_REQUEST_RE = new RegExp('^\\s*(?:' + TASK_REQUEST_PREFIX + '\\s*){0,12}(?:你)?\\s*' + TASK_INTENT_RE.source);
@@ -2290,14 +2304,14 @@
       '任务名称：' + order.kind + '\n' +
       '下达指令：' + order.command + '\n' +
       '目标：' + state.target.name + '（' + fmtCoords(state.target.lat, state.target.lon) + '）\n' +
-      '执行：' + ctx.completed + '/' + SATS.length + ' 颗卫星依次执行，每颗 1 秒。\n' +
+      '执行：' + ctx.completed + '/' + ctx.total + ' 颗在线卫星依次执行，每颗 1 秒。\n' +
       '指令效果：' + (ctx.cmdRan ? ('已同步执行终端指令「' + ctx.cmdId + '」。') : '未匹配到内置终端指令，按全星座临时战术指令完成推演。') + '\n' +
       '前后态势：G.T.I. 通信 ' + before.gti + '% → ' + after.gti + '%；频谱压制 ' + before.spectrum + ' → ' + after.spectrum + '；GTI 恐惧值 ' + before.fear + ' → ' + after.fear + '。';
   }
 
   function localFleetReport(order, ctx) {
     return '**' + order.kind + ' · 全星座执行完毕**\n\n' +
-      '目标：**' + state.target.name + '**。' + ctx.completed + '/' + SATS.length + ' 颗卫星已依次执行「' + order.command + '」，每颗 1 秒。\n\n' +
+      '目标：**' + state.target.name + '**。' + ctx.completed + '/' + ctx.total + ' 颗在线卫星已依次执行「' + order.command + '」，每颗 1 秒。\n\n' +
       'G.T.I. 通信 ' + ctx.before.gti + '% → ' + ctx.after.gti + '%；频谱压制 ' + ctx.before.spectrum + ' → ' + ctx.after.spectrum + '；GTI 恐惧值 ' + ctx.before.fear + ' → ' + ctx.after.fear + '。\n\n' +
       (ctx.cmdRan ? '终端指令「' + ctx.cmdId + '」已同步生效。' : '该命令未匹配到内置终端指令，已作为全星座临时战术指令执行。') +
       '\n\nAI 战报通道暂时不可用，此为本机执行回报。';
@@ -2308,18 +2322,27 @@
     const before = { gti: getGti(), spectrum: getSpectrum(), fear: getGtiFear() };
     const originalSat = state.selectedSat;
     addAudit('全星', order.kind + ' · ' + oneLine(order.command, 44) + ' · 全星座开始执行');
-    state.fleet = { active: true, index: 0, total: SATS.length, kind: order.kind, command: order.command };
+    const fleetQueue = SATS.map((s, i) => s.online === false ? -1 : i).filter((i) => i >= 0);
+    if (!fleetQueue.length) {
+      hud.cancel(); showToast('全星座没有在线卫星，无法执行。');
+      addAudit('全星', order.kind + ' · 无在线卫星，取消执行', { tone: 'warn' });
+      const noSat = '当前没有在线卫星，无法执行「' + order.kind + '」。';
+      state.chatHistory.push({ role: 'assistant', content: noSat });
+      renderChatMessage('assistant', noSat, { meta: '天网AI / 全星座战报', tag: 'NO ONLINE ASSETS' });
+      return;
+    }
+    state.fleet = { active: true, index: 0, total: fleetQueue.length, queue: fleetQueue, kind: order.kind, command: order.command };
     updateUI();
     hud.setProgress(0, 'QUEUE // 全星座链路同步');
     fxBurst({ blue: true, ms: 2000, kicker: 'ALL-SATELLITE COMMAND / 全星座指挥', title: order.kind, sub: order.command + ' // ' + state.target.name });
     await sleep(2000);
     let completed = 0, cmdRan = false, cmdId = null;
     try {
-      for (let i = 0; i < SATS.length; i++) {
-        const sat = SATS[i];
-        state.fleet.index = i; state.selectedSat = i; state.mapPingAt = performance.now();
+      for (let pos = 0; pos < fleetQueue.length; pos++) {
+        const i = fleetQueue[pos], sat = SATS[i];
+        state.fleet.index = pos; state.selectedSat = i; state.mapPingAt = performance.now();
         updateUI();
-        hud.setProgress(Math.round(i / SATS.length * 100), 'SAT ' + pad2(i + 1) + '/' + SATS.length + ' // ' + sat.id + ' ' + sat.name + ' 执行中');
+        hud.setProgress(Math.round(pos / fleetQueue.length * 100), 'SAT ' + pad2(pos + 1) + '/' + fleetQueue.length + ' // ' + sat.id + ' ' + sat.name + ' 执行中');
         await sleep(1000);
         completed++;
         state.gtiFearBoost = (state.gtiFearBoost || 0) + 2;
@@ -2330,8 +2353,8 @@
       const cmd = commandMap.get(firstToken.toLowerCase());
       if (cmd) { try { cmdRan = runCommand(order.command); if (cmdRan) cmdId = cmd.id; } catch (cmdErr) { console.error('HAAVK fleet command error:', cmdErr); cmdRan = false; } }
       const after = { gti: getGti(), spectrum: getSpectrum(), fear: getGtiFear() };
-      addAudit('全星', order.kind + ' · ' + completed + '/' + SATS.length + ' 执行完成 · ' + oneLine(order.command, 36));
-      const ctx = { before, after, completed, cmdRan, cmdId };
+      addAudit('全星', order.kind + ' · ' + completed + '/' + fleetQueue.length + ' 执行完成 · ' + oneLine(order.command, 36));
+      const ctx = { before, after, completed, total: fleetQueue.length, cmdRan, cmdId };
       await hud.complete(true, 'COMPLETE // 全星座执行完毕');
       const reporting = showChatTyping('天网正在汇总全星座战报…');
       let report = null, aiErr = null;
@@ -2371,23 +2394,81 @@
     }
   }
 
+  function normalizeSatTarget(raw) {
+    const t = String(raw || '').trim(); if (!t) return null;
+    if (/^(?:ALL|全部|所有|全体)$/i.test(t)) return 'ALL';
+    let m = t.match(/HK[\s_\-]?0*(\d{1,2})/i) || t.match(/^0*(\d{1,2})$/);
+    if (m) { const id = 'HK-' + pad2(Number(m[1])); if (SATS.some((s) => s.id === id)) return id; }
+    const exact = SATS.find((s) => s.name === t); if (exact) return exact.id;
+    const incl = SATS.find((s) => t.includes(s.name) || s.name.includes(t)); return incl ? incl.id : null;
+  }
+
+  function normalizeSatAction(raw) {
+    const a = String(raw || '').trim().toLowerCase();
+    if (/^(?:fall|down|offline|drop|kill)$|坠落|击落|下线|离线|失联|关闭|摧毁|移除/.test(a)) return 'fall';
+    if (/^(?:online|up|restore|revive|activate|reboot)$|上线|在线|恢复|重启|激活/.test(a)) return 'online';
+    return null;
+  }
+
+  function applySatelliteOps(ops) {
+    const changes = { fallen: [], online: [], unchanged: [], changed: false };
+    if (!Array.isArray(ops)) return changes;
+    const seen = new Set();
+    for (const op of ops.slice(0, 24)) {
+      if (!op) continue;
+      const target = normalizeSatTarget(op.target ?? op.id ?? op.satellite);
+      const action = normalizeSatAction(op.action);
+      if (!target || !action) continue;
+      const key = target + '|' + action; if (seen.has(key)) continue; seen.add(key);
+      const indices = target === 'ALL' ? SATS.map((_, i) => i) : [SATS.findIndex((s) => s.id === target)].filter((i) => i >= 0);
+      for (const i of indices) {
+        const s = SATS[i], was = s.online !== false, next = action === 'online';
+        if (was === next) { changes.unchanged.push(s.id + ' ' + s.name); continue; }
+        s.online = next; s.status = next ? 'NOMINAL' : 'FALLEN'; changes.changed = true;
+        (next ? changes.online : changes.fallen).push(s.id + ' ' + s.name);
+      }
+    }
+    if (changes.changed) {
+      if (!SATS[state.selectedSat] || SATS[state.selectedSat].online === false) {
+        const f = SATS.findIndex((s) => s.online !== false); if (f >= 0) state.selectedSat = f;
+      }
+      state.mapPingAt = performance.now(); updateUI();
+    }
+    return changes;
+  }
+
+  function satelliteNoticeForChat(ch) {
+    const parts = [];
+    if (ch.fallen.length) parts.push('已坠落：' + ch.fallen.join('、'));
+    if (ch.online.length) parts.push('已恢复上线：' + ch.online.join('、'));
+    if (ch.unchanged.length) parts.push('未变更（原本就是该状态）：' + ch.unchanged.join('、'));
+    return '【系统已执行天网卫星状态变更】' + (parts.length ? parts.join('；') : '没有可执行的有效目标') + '。当前在线：' + getOnlineLabel() + '。请以天网AI口吻简短确认这次操作和在线数变化，不要提到这条系统提示。';
+  }
+
   async function classifyStrikeOrder(text) {
+    const satList = SATS.map((s) => s.id + ' ' + s.name + '[' + (s.online === false ? '已坠落' : '在线') + ']').join('，');
     const prompt = [
-      '你是「HAAVK 天网AI」的打击意图判定器。只判断，不要回复操作员。',
+      '你是「HAAVK 天网AI」的对话意图判定器。只做判断，不要回复操作员。',
       '操作员归 HAAVK 一方，G.T.I. 是当前敌对组织。当前锁定目标：' + state.target.name + '（' + fmtCoords(state.target.lat, state.target.lon) + '）。',
-      '判断操作员这句话是不是在对天网下达「对 G.T.I. 目标实施打击」的命令。',
-      '只输出一个 JSON 对象：{"strike":true,"missionName":"2到8个汉字的行动代号","fearGain":1到30的整数}；不是打击命令时：{"strike":false,"missionName":"","fearGain":0}。',
-      '规则：',
+      '当前天网高权限卫星：' + satList + '。',
+      '请同时判断两件事：A. 这句话是否在对天网下达「对 G.T.I. 目标实施打击」的命令；B. 这句话是否在命令改变某颗天网卫星的在线状态。',
+      '只输出一个 JSON 对象：{"strike":true,"missionName":"2到8个汉字的行动代号","fearGain":1到30的整数,"satOps":[{"target":"HK-03","action":"fall"}]}。没有的命令对应空值：{"strike":false,"missionName":"","fearGain":0,"satOps":[]}。',
+      '打击判定规则：',
       '- strike=true：明确要求/命令/申请对 G.T.I.、其部队、据点、设施或当前锁定目标/此位置执行实体打击，含导弹、空袭、轰炸、炮击、火箭弹、无人机打击、斩首、突袭、火力覆盖等。',
       '- 即使未直接说 G.T.I.，只要「此位置/这里/当前目标」指当前锁定目标，也算。',
       '- 提问、讨论、假设、索要方案、普通闲聊、非打击任务（调查、写文案、档案等）一律 strike=false。',
       '- 只有 strike=true 才填写 missionName（简短、有冲击力的行动代号，不能带引号或「任务」二字）和 fearGain（按规模给 1–30 的整数：小型 3–8，中型 9–16，重型 17–30）；否则为空字符串和 0。',
+      '卫星操控判定规则：',
+      '- satOps 仅在明确命令改变某颗天网卫星在线状态时填写，动作只能是 fall（让卫星坠落/下线/失联/击落/关闭）或 online（让卫星恢复上线/重启/激活）。',
+      '- target 用 HK-01 到 HK-12 的编号；说「全部/所有卫星」用 "ALL"。提到名字时换成编号：天枢=HK-01、天璇=HK-02、天玑=HK-03、天权=HK-04、玉衡=HK-05、开阳=HK-06、摇光=HK-07、黑鸦-1=HK-08、中继-3=HK-09、中继-4=HK-10、天眼-2=HK-11、补网-9=HK-12。',
+      '- 询问「哪颗在线/哪颗坠落」或讨论卫星状态只是问题，satOps 必须为 []。不得把普通对话或打击命令写进 satOps。',
+      '- 如果命令提到的卫星当前状态和目标状态相同，也照填（系统会对应提示未变更）。',
       '- 只做分类，不执行任何现实行动。'
     ].join('\n');
     const raw = await callAI({
       model: API_MODEL,
       messages: [{ role: 'system', content: prompt }, { role: 'user', content: '操作员输入：' + String(text || '').slice(0, 1200) }],
-      temperature: .1, max_tokens: 600, response_format: { type: 'json_object' }
+      temperature: .1, max_tokens: 700, response_format: { type: 'json_object' }
     });
     const s = String(raw || '').trim();
     let data = null;
@@ -2395,11 +2476,20 @@
     if (!data) { const a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a >= 0 && b > a) { try { data = JSON.parse(s.slice(a, b + 1)); } catch (_) {} } }
     if (!data || typeof data !== 'object') return null;
     const yes = data.strike === true || data.isStrike === true || data.strike === 'true';
-    if (!yes) return { strike: false };
+    const satOps = [];
+    if (Array.isArray(data.satOps)) {
+      for (const rawOp of data.satOps.slice(0, 24)) {
+        if (!rawOp) continue;
+        const target = normalizeSatTarget(rawOp.target ?? rawOp.id ?? rawOp.satellite);
+        const action = normalizeSatAction(rawOp.action);
+        if (target && action) satOps.push({ target, action });
+      }
+    }
+    if (!yes) return { strike: false, missionName: '', fearGain: 0, satOps };
     const name = oneLine(String(data.missionName || data.name || '').replace(/^[《「“"']+|[》」”"']+$/g, ''), 18) || '精确打击';
     let gain = Math.round(Number(data.fearGain ?? data.fear ?? data.gain));
     if (!Number.isFinite(gain) || gain < 1) gain = 8;
-    return { strike: true, missionName: name, fearGain: clamp(gain, 1, 30) };
+    return { strike: true, missionName: name, fearGain: clamp(gain, 1, 30), satOps };
   }
 
   function strikeNoticeForChat(s) {
@@ -2439,11 +2529,23 @@
     const task = taskMode ? showTaskProgress(text) : null;
     const typing = taskMode ? null : showChatTyping();
     let failed = null;
-    let strike = null;
+    let strike = null, satChange = null;
     try {
       const ready = await ensureAIReady();
       if (!ready) throw new AIError('NOT_READY', state.aiMode === 'blocked' ? (PROXY_MODE ? '天网AI 服务暂时不可达。' : '浏览器直连受限。') : 'AI 尚未就绪。');
       try { strike = await classifyStrikeOrder(text); } catch (classErr) { console.warn('HAAVK strike intent check unavailable:', classErr && classErr.message ? classErr.message : classErr); }
+      if (strike && Array.isArray(strike.satOps) && strike.satOps.length) {
+        satChange = applySatelliteOps(strike.satOps);
+        if (satChange.changed || satChange.unchanged.length) {
+          const pieces = [];
+          if (satChange.fallen.length) pieces.push('坠落 ' + satChange.fallen.join('、'));
+          if (satChange.online.length) pieces.push('上线 ' + satChange.online.join('、'));
+          if (satChange.unchanged.length) pieces.push('未变更 ' + satChange.unchanged.join('、'));
+          const detail = pieces.join('；') + ' · 在线 ' + getOnlineLabel();
+          addAudit('星座', detail, { tone: satChange.changed ? 'ok' : 'warn' });
+          showToast(detail, 4200);
+        }
+      }
       if (strike && strike.strike) {
         const fBefore = getGtiFear();
         state.gtiFearBoost = (state.gtiFearBoost || 0) + strike.fearGain;
@@ -2455,6 +2557,7 @@
       }
       const messages = buildChatRequestMessages();
       if (strike && strike.strike) messages.push({ role: 'system', content: strikeNoticeForChat(strike) });
+      if (satChange && (satChange.changed || satChange.unchanged.length)) messages.push({ role: 'system', content: satelliteNoticeForChat(satChange) });
       let content = await callAI({ model: API_MODEL, messages, temperature: .78, max_tokens: 700 });
       if (strike && strike.strike) content = appendStrikeConfirmation(content, strike);
       if (task) await task.complete(true); else if (typing && typing.isConnected) typing.remove();
