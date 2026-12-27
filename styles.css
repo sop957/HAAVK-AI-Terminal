@@ -825,6 +825,14 @@ kbd { font: 10px var(--mono); border: 1px solid var(--line); border-bottom-color
 .fx-burst.is-fleet::after { background: linear-gradient(90deg, transparent, var(--fleet-blue), transparent); box-shadow: 0 0 30px 5px rgba(76, 201, 255, .45); }
 .fx-burst.is-fleet .fx-frame { border-color: rgba(76, 201, 255, .34); }
 .fx-burst.is-fleet .fx-frame::before, .fx-burst.is-fleet .fx-frame::after { border-color: var(--fleet-blue); }
+.fx-burst.is-strike { animation-duration: 2.3s; background: rgba(22, 5, 3, .64); }
+.fx-burst.is-strike::before { background: repeating-linear-gradient(0deg, transparent 0 11px, rgba(255, 110, 70, .12) 11px 12px), repeating-linear-gradient(90deg, transparent 0 210px, rgba(255, 110, 70, .09) 210px 211px); }
+.fx-burst.is-strike::after { background: linear-gradient(90deg, transparent, #ff8651, transparent); box-shadow: 0 0 34px 6px rgba(255, 100, 55, .45); }
+.fx-burst.is-strike .fx-title { color: #ff7748; text-shadow: 7px 0 0 rgba(255, 70, 35, .35), -7px 0 0 rgba(255, 140, 70, .22), 0 0 55px rgba(255, 100, 50, .4); }
+.fx-burst.is-strike .fx-kick { color: #ffa47a; }
+.fx-burst.is-strike .fx-sub { color: #ffd9c2; }
+.fx-burst.is-strike .fx-frame { border-color: rgba(255, 120, 70, .36); }
+.fx-burst.is-strike .fx-frame::before, .fx-burst.is-strike .fx-frame::after { border-color: #ff8a5a; }
 @keyframes fxOut { 0% { opacity: 0; } 7% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fxFlicker { 0% { opacity: .85; } 50% { opacity: .5; } 100% { opacity: .85; } }
 @keyframes fxJolt { 0% { transform: translate(0); } 33% { transform: translate(2px, -2px); } 66% { transform: translate(-2px, 1px); } 100% { transform: translate(0); } }
@@ -1055,8 +1063,8 @@ body.is-alert .scanline-layer { opacity: .65; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .001ms !important; }
-  .fx-burst.is-fleet { animation: none !important; opacity: 1 !important; }
-  .fx-burst.is-fleet .fx-title { animation: none !important; }
+  .fx-burst.is-fleet, .fx-burst.is-strike { animation: none !important; opacity: 1 !important; }
+  .fx-burst.is-fleet .fx-title, .fx-burst.is-strike .fx-title { animation: none !important; }
   .map-wrap.is-fleet::after { display: none; }
   .scanline-layer, .grain-layer, .sweep-layer { display: none; }
 }
